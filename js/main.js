@@ -22,6 +22,7 @@
       ruleRev: false,
       stats: { wrong: 0, hints: 0, t0: Date.now(), hitsOk: 0, wrongBoss: 0 },
       settings: { muted: false, vol: 0.7, flash: true },
+      guide: { off: false, seen: {} },
       done: false
     };
   }
@@ -36,6 +37,11 @@
     s.clues = Array.isArray(o.clues) ? o.clues.filter(function (k) { return !!D.clues[k]; }) : [];
     s.gate = Array.isArray(o.gate) ? o.gate.filter(function (k) { return D.hotspots.some(function (h) { return h.id === k; }); }) : [];
     s.ruleMatched = Array.isArray(o.ruleMatched) ? o.ruleMatched.filter(function (k) { return ['lamp', 'lock', 'paper', 'mirror'].indexOf(k) >= 0; }) : [];
+    const dg = o.guide && typeof o.guide === 'object' ? o.guide : {};
+    s.guide = {
+      off: !!dg.off,
+      seen: dg.seen && typeof dg.seen === 'object' ? Object.assign({}, dg.seen) : {}
+    };
     s.stats.t0 = Number(s.stats.t0) || Date.now();
     s.settings.vol = Math.max(0, Math.min(1, Number(s.settings.vol)));
     if (isNaN(s.settings.vol)) s.settings.vol = 0.7;
@@ -108,6 +114,151 @@
     return true;
   }
 
+  /* ───────── 新手引导：每次只教当前这一步，做完动作立刻收起；手记底部可重看 ───────── */
+  function guideState() {
+    if (!S.guide || typeof S.guide !== 'object') S.guide = { off: false, seen: {} };
+    if (!S.guide.seen || typeof S.guide.seen !== 'object') S.guide.seen = {};
+    return S.guide;
+  }
+  function guideMark(key) {
+    if (!S || !key) return;
+    guideState().seen[key] = true;
+    save();
+  }
+  function guideBlocked() {
+    return !!(U.dlgOn() || $('#inspect').classList.contains('on') || $('#book').classList.contains('on') || $('#modal').classList.contains('on'));
+  }
+  function guideCandidate() {
+    const g = guideState();
+    if (g.off || !S || S.atTitle) return null;
+    const sub = S.sub || {};
+    if (S.step === 'prologue') {
+      if (g.seen.prologue || !U.dlgOn()) return null;
+      return { key: 'prologue', text: '轻点屏幕翻到下一句；看完开场，巷口才能走动。' };
+    }
+    if (guideBlocked()) return null;
+    switch (S.step) {
+      case 'explore': {
+        const n = S.gate.length;
+        if (n < 3) {
+          if (g.seen.explore) return null;
+          return {
+            key: 'explore', target: '.hs:not(.seen), .hschip:not(.seen)',
+            text: '点发光的标记细看。已查 ' + n + ' / 6 处；满 3 处，右下角「去檐下看夜规」才会亮。'
+          };
+        }
+        if (!g.seen.toRule) return { key: 'toRule', target: '#btnToRules', text: '三处已查够。点右下角「去檐下看夜规」。' };
+        return null;
+      }
+      case 'rule': {
+        if (g.seen.rule || S.ruleMatched.length >= 4) return null;
+        const hasL = !!$('.rcard.r-rule.sel'), hasR = !!$('.rcard.r-exp.sel');
+        if (hasL && !hasR) return {
+          key: 'rule', target: '.rcard.r-exp:not(.matched)',
+          text: '规矩已选。再点右边对应的经历；配错不扣分。'
+        };
+        return {
+          key: 'rule', target: '.rcard.r-rule:not(.matched)',
+          text: '先点左边一条夜规，再点右边对应的经历；配错不扣分。'
+        };
+      }
+      case 'hold':
+        if (sub.hold !== 'done' && !g.seen.hold) return {
+          key: 'hold', target: '#breathBtn',
+          text: '按住「手」约 1.4 秒，等光圈蓄满再松开。中途松手只会呛一下，不扣命。'
+        };
+        return null;
+      case 'lock':
+      case 'cu': {
+        if (g.seen.puzzle) return null;
+        if ((S.step === 'lock' && sub.lock === 'solved') || (S.step === 'cu' && sub.cu === 'solved')) return null;
+        const hasB = !!$('#pzBottles .bottle.sel'), hasM = !!$('#pzMethods .method.sel');
+        let text = '三步：取一瓶药水 → 选一种手法 → 点底部「动手」。拿不准就点「提示」。';
+        if (hasB && hasM) text = '两步都选好了。点底部「动手」。';
+        else if (hasB) text = '药水已取。下一步：选一种手法。';
+        else if (hasM) text = '手法已选。下一步：取一瓶药水。';
+        return { key: 'puzzle', target: '#pzGo', text: text };
+      }
+      case 'window': {
+        if (sub.win === 'choice') {
+          if (g.seen.winChoice) return null;
+          return {
+            key: 'winChoice', target: '.win-opts',
+            text: '按夜规第四条选一个回应。选错不结束，剩下还能再选。'
+          };
+        }
+        if (g.seen.window || sub.win === 'outro') return null;
+        const picked = !!$('#winBottles .bottle.sel');
+        return {
+          key: 'window', target: '#winGo',
+          text: picked ? '喷雾已取。点底部「喷上去」。' : '两步：取一瓶喷雾 → 点底部「喷上去」。标签坏了，看残字和颜色。'
+        };
+      }
+      case 'quiz': {
+        if (!S.flags.quizIntro || g.seen.quiz || !sub.quiz || sub.quiz.finished) return null;
+        if (!sub.quiz.lit || sub.quiz.lit[sub.quiz.i]) return null;
+        return {
+          key: 'quiz', target: '.quiz-opt:not([disabled])',
+          text: '点一个你认为对的选项。答对亮灯；答错会解释，换一项再选。'
+        };
+      }
+      case 'boss':
+        if (g.seen.boss) return null;
+        return {
+          key: 'boss', target: '.boss-hand .reagent',
+          text: '点下方一瓶药水，它会泼向守门人；每层壳只认对的那一瓶。看上方目标，拿不准点「提示」。'
+        };
+      default:
+        return null;
+    }
+  }
+  function guideSync() {
+    const el = $('#guide');
+    if (!el) return;
+    const app = $('#app');
+    $$('.guide-focus').forEach(function (x) { x.classList.remove('guide-focus'); });
+    const c = S ? guideCandidate() : null;
+    if (S && S.step === 'boss' && c) {
+      const bb = $('#bossBottom');
+      if (bb) app.style.setProperty('--boss-bottom-h', bb.offsetHeight + 'px');
+    } else if (S && S.step !== 'boss') {
+      app.style.removeProperty('--boss-bottom-h');
+    }
+    if (!c) {
+      el.classList.remove('on');
+      el.setAttribute('aria-hidden', 'true');
+      if (app) { app.classList.remove('guide-on'); app.style.removeProperty('--guide-h'); }
+      return;
+    }
+    const tx = $('#guideText');
+    if (tx.textContent !== c.text) tx.textContent = c.text;
+    el.classList.add('on');
+    el.setAttribute('aria-hidden', 'false');
+    if (app) app.classList.add('guide-on');
+    if (c.target) {
+      try { $$(c.target).forEach(function (x) { x.classList.add('guide-focus'); }); } catch (e) { /* 忽略无效选择器 */ }
+    }
+    if (app) app.style.setProperty('--guide-h', el.offsetHeight + 'px');
+  }
+  function guideSkip() {
+    if (!S) return;
+    guideState().off = true;
+    save();
+    guideSync();
+    audio.sfx('ui');
+    U.toast('已收起新手提示。需要时，到手记底部点「重看新手引导」。', 3000);
+  }
+  function guideReset() {
+    if (!S) return;
+    const g = guideState();
+    g.off = false; g.seen = {};
+    save();
+    U.closeBook();
+    audio.sfx('ui');
+    guideSync();
+    U.toast(S.done ? '新手引导已重新打开；重玩这一夜时会再次出现。' : '新手引导已重新打开，轮到这一步时会出现提示。', 2600);
+  }
+
   /* ───────── 通用小件 ───────── */
   function bottleBtn(k, name, f, small) {
     return '<button class="bottle" data-k="' + k + '" type="button">' + A.bottleSVG(k) +
@@ -143,6 +294,7 @@
     const fn = RENDER[step] || RENDER.title;
     fn();
     U.syncHud();
+    guideSync();
   }
 
   /* ══════════════════ 标题 ══════════════════ */
@@ -196,6 +348,7 @@
       S.atTitle = false; save();
       enterStep(S.done || S.step === 'done' ? 'done' : S.step);
     });
+    guideSync();
   }
 
   /* ══════════════════ 序章 ══════════════════ */
@@ -206,6 +359,7 @@
         '<div class="gate-bg"><div class="gate-frame">' + A.gate({ eye: 'peek' }) + '<div class="gate-shade"></div></div></div>' +
       '</div>');
     U.say(D.prologue, function () {
+      guideMark('prologue');
       S.sub = {}; S.step = 'explore'; save(); enterStep('explore');
     });
   }
@@ -242,6 +396,7 @@
     });
     $('#btnToRules').addEventListener('click', function () {
       if (S.gate.length < 3) return;
+      guideMark('toRule');
       unlockAudio(); audio.sfx('ui');
       S.sub = {}; S.step = 'rule'; save(); enterStep('rule');
     });
@@ -257,6 +412,8 @@
     if (btn) btn.disabled = n < 3;
     const tip = $('#expTip');
     if (tip) tip.textContent = n < 3 ? '至少再查 ' + (3 - n) + ' 处，才看得懂夜规' : '看够了。去檐下对照夜规 →';
+    if (n >= 3 && S.guide && !guideState().seen.explore) guideMark('explore');
+    guideSync();
   }
   function openInspect(id) {
     const h = D.hotspots.filter(function (x) { return x.id === id; })[0];
@@ -283,8 +440,9 @@
     if (freshClue) audio.sfx('page');
     if (freshClue) U.toast('线索 +1 · ' + D.clues[h.clue], 2400);
     const st = $('#inspOk'); if (st) st.addEventListener('click', function () { audio.sfx('ui'); U.closeInspect(); });
-    U.onInspectClose = function () { updExplore(); U.syncHud(); if ($('#book').classList.contains('on')) U.renderBook(); };
+    U.onInspectClose = function () { updExplore(); U.syncHud(); if ($('#book').classList.contains('on')) U.renderBook(); guideSync(); };
     updExplore(); U.syncHud();
+    guideSync();
   }
 
   /* ══════════════════ 夜规配对 ══════════════════ */
@@ -350,11 +508,13 @@
     }
     function attempt(rid, eid) {
       if (locked) return;
+      guideMark('rule');
       selR = null; selE = null; paintSel();
       const r = D.rules[rid];
       const rc = $('.rcard.r-rule[data-rid="' + rid + '"]');
       const ec = $('.rcard.r-exp[data-eid="' + eid + '"]');
       if (rid === eid) {
+        if (U.clearScare) U.clearScare();
         if (S.ruleMatched.indexOf(rid) < 0) S.ruleMatched.push(rid);
         save();
         [rc, ec].forEach(function (c) {
@@ -372,9 +532,11 @@
           setTimeout(function () { ec.classList.remove('wrong'); }, 600);
         }
         audio.sfx('wrong');
+        if (U.jumpscare) U.jumpscare({ slot: 'rule', pool: ['effigy', 'shadow'], cap: 'light' });
         msg.className = 'rules-msg bad';
         msg.textContent = D.ruleWrong[rid] || '这条对不上。再看一眼这段经历里最扎眼的变化。';
       }
+      guideSync();
     }
     $$('.rcard.r-rule').forEach(function (c) {
       c.addEventListener('click', function () {
@@ -383,6 +545,7 @@
         selR = selR === rid ? null : rid;
         audio.sfx('ui');
         if (selR && selE) attempt(selR, selE); else paintSel();
+        guideSync();
       });
     });
     $$('.rcard.r-exp').forEach(function (c) {
@@ -392,6 +555,7 @@
         selE = selE === eid ? null : eid;
         audio.sfx('ui');
         if (selR && selE) attempt(selR, selE); else paintSel();
+        guideSync();
       });
     });
     $('#ruleHint').addEventListener('click', function () {
@@ -465,6 +629,8 @@
       ui.classList.remove('gasp'); ui.classList.add('done');
       nextBtn.disabled = false;
       S.sub.hold = 'done'; save();
+      guideMark('hold');
+      guideSync();
       audio.sfx('lampOn'); U.flash('amber'); U.shake(root, 'shake-soft');
       audio.setTension(1);
     }
@@ -606,7 +772,7 @@
         if (busy) return;
         pickK = b.getAttribute('data-k');
         btns.forEach(function (x) { x.classList.toggle('sel', x === b); });
-        audio.sfx('ui');
+        audio.sfx('ui'); guideSync();
       });
     });
     mbtns.forEach(function (b) {
@@ -614,7 +780,7 @@
         if (busy) return;
         pickM = b.getAttribute('data-m');
         mbtns.forEach(function (x) { x.classList.toggle('sel', x === b); });
-        audio.sfx('ui');
+        audio.sfx('ui'); guideSync();
       });
     });
     $('#pzHint').addEventListener('click', function () {
@@ -634,10 +800,12 @@
         U.shake(sheet, 'shake-soft');
         return;
       }
+      guideMark('puzzle'); guideSync();
       const k = pickK, m = pickM;
       const good = !!d.ok[k] && m === 'swab';
       if (good) {
         busy = true;
+        if (U.clearScare) U.clearScare();
         btns.forEach(function (b) { b.disabled = true; });
         mbtns.forEach(function (b) { b.disabled = true; });
         const hb = $('#pzHint'); if (hb) hb.disabled = true;
@@ -659,6 +827,7 @@
         if (!sname || sname === 'warn') sname = dangerous ? 'hurt' : (m === 'soak' ? 'thud' : 'wrong');
         audio.sfx(sname);
         if (dangerous) { U.flash('red'); U.shake($('.scene-lock'), 'shake-hard'); audio.setTension(3); }
+        if (U.jumpscare) U.jumpscare({ slot: 'lock', pool: ['peek', 'effigy'], cap: 'light' });
         res.className = 'pz-result bad';
         res.innerHTML = '<b>不对。</b>' + txt;
         artEl.classList.remove('bad', 'scrub', 'fizz');
@@ -751,7 +920,7 @@
         if (busy) return;
         pick = b.getAttribute('data-k');
         bts.forEach(function (x) { x.classList.toggle('sel', x === b); });
-        audio.sfx('ui');
+        audio.sfx('ui'); guideSync();
       });
     });
     $('#winHint').addEventListener('click', function () {
@@ -765,10 +934,12 @@
     $('#winGo').addEventListener('click', function () {
       if (busy) return;
       if (!pick) { U.toast('先取一瓶喷雾。'); U.shake(sheet, 'shake-soft'); return; }
+      guideMark('window'); guideSync();
       const k = pick;
       audio.sfx('spray');
       if (k === 'KSCN') {
         busy = true;
+        if (U.clearScare) U.clearScare();
         artEl.classList.remove('missed'); artEl.classList.add('spraying');
         st.className = 'win-status good';
         st.innerHTML = '<b>显形了。</b>' + d.okLine;
@@ -784,6 +955,7 @@
         const txt = d.wrong[k] || '喷上去，什么也没显出来。';
         artEl.classList.add('missed');
         audio.sfx('wrong');
+        if (U.jumpscare) U.jumpscare({ slot: 'winSpray', pool: ['glass', 'peek'], cap: 'mid' });
         st.className = 'win-status bad';
         st.innerHTML = '<b>没成。</b>' + txt;
         U.shake(sheet, 'shake-soft');
@@ -803,6 +975,7 @@
     if (artEl) { artEl.classList.add('win-revealed', 'win-choice'); artEl.classList.remove('spraying'); }
     audio.sfx('sting'); audio.setTension(3); U.flash('teal'); U.shake(scene, 'shake-soft');
     renderWinChoice();
+    guideSync();
   }
   function renderWinChoice() {
     const d = D.window, c = d.choice;
@@ -819,9 +992,11 @@
     const box = $('#winChoiceBox'), fb = $('#winFb');
     $$('.win-opt', box).forEach(function (b) {
       b.addEventListener('click', function () {
+        guideMark('winChoice'); guideSync();
         const k = b.getAttribute('data-k');
         if (k === 'stare') {
           $$('.win-opt', box).forEach(function (x) { x.disabled = true; });
+          if (U.clearScare) U.clearScare();
           audio.setTension(4); audio.sfx('sting'); audio.sfx('boom');
           U.flash('red'); U.shake($('.scene-window'), 'shake-hard');
           S.sub.win = 'outro'; save();
@@ -830,6 +1005,7 @@
           b.disabled = true;
           audio.sfx('hurt'); U.flash('red');
           U.shake(box, 'shake-hard');
+          if (U.jumpscare) U.jumpscare({ slot: 'winChoice', pool: ['pale', 'glass'], cap: 'heavy' });
           const artEl = $('#winArt'); if (artEl) { artEl.classList.add('missed'); later(function () { artEl.classList.remove('missed'); }, 480); }
           fb.textContent = c.wrong[k] || '不对。再想想夜规第四条。';
           S.stats.wrong++; save();
@@ -924,7 +1100,7 @@
         if (busy) return;
         pickK = b.getAttribute('data-k');
         btns.forEach(function (x) { x.classList.toggle('sel', x === b); });
-        audio.sfx('ui');
+        audio.sfx('ui'); guideSync();
         if (hintLv > 0 && hintLv < 2) { /* 保持原提示 */ }
       });
     });
@@ -933,7 +1109,7 @@
         if (busy) return;
         pickM = b.getAttribute('data-m');
         mbtns.forEach(function (x) { x.classList.toggle('sel', x === b); });
-        audio.sfx('ui');
+        audio.sfx('ui'); guideSync();
       });
     });
     $('#pzHint').addEventListener('click', function () {
@@ -944,10 +1120,12 @@
     $('#pzGo').addEventListener('click', function () {
       if (busy) return;
       if (!pickK || !pickM) { U.toast('先取一瓶药水，再选一种手法。'); U.shake(sheet, 'shake-soft'); return; }
+      guideMark('puzzle'); guideSync();
       const k = pickK, m = pickM;
       const good = (k === 'CuSO4' && m === 'quick');
       if (good) {
         busy = true;
+        if (U.clearScare) U.clearScare();
         btns.forEach(function (b) { b.disabled = true; });
         mbtns.forEach(function (b) { b.disabled = true; });
         const hb = $('#pzHint'); if (hb) hb.disabled = true;
@@ -970,6 +1148,7 @@
         const harsh = (k === 'HCl' && m === 'soak');
         audio.sfx(harsh ? 'hurt' : 'thud');
         if (harsh) { U.flash('red'); audio.setTension(3); }
+        if (U.jumpscare) U.jumpscare({ slot: 'cu', pool: ['patina', 'peek'], cap: 'mid' });
         res.className = 'pz-result bad';
         res.innerHTML = '<b>不对。</b>' + txt;
         artEl.classList.remove('wronging'); void artEl.offsetWidth; artEl.classList.add('wronging');
@@ -1039,7 +1218,7 @@
           '<div class="boss-flame" id="bossFlame"><span>小燧</span>' + flames + '</div>' +
           '<div class="boss-press ' + (B.pressure >= 4 ? 'high' : '') + '" id="bossPress">门息<span class="psegs" id="bossPsegs">' + psegs + '</span></div>' +
           '<div class="boss-quip" id="bossQuip"><div class="bq-who" id="bqWho"></div><div class="bq-text" id="bqText"></div><div class="bq-eq" id="bqEq" hidden></div></div>' +
-          '<div class="boss-bottom">' +
+          '<div class="boss-bottom" id="bossBottom">' +
             '<div class="boss-hintbar"><button class="boss-hint-btn" id="bossHint" type="button">' + U.icon('hint') + ' 提示 <span id="bossHintN">0/2</span></button><span class="boss-hint-txt muted" id="bossHintTxt"></span></div>' +
             '<div class="boss-hand" id="bossHand"></div>' +
           '</div>' +
@@ -1161,6 +1340,7 @@
       const p = ph();
       if (btn) btn.classList.remove('throwing');
       if (p.valid[k]) {
+        if (U.clearScare) U.clearScare();
         const v = p.valid[k];
         B.hp = Math.max(0, B.hp - 1);
         root.classList.remove('boss-impulse'); void root.offsetWidth; root.classList.add('boss-impulse');
@@ -1179,6 +1359,7 @@
         B.pressure++;
         renderPress();
         let line = txt, tone = 'bad', hold = false;
+        if (U.jumpscare) U.jumpscare({ slot: 'boss', pool: ['hand', 'mask'], cap: 'mid' });
         if (B.pressure >= d.pressureMax) {
           line = d.surgeLines[surgeN % d.surgeLines.length]; surgeN++;
           B.surgeN = surgeN;
@@ -1208,6 +1389,7 @@
     }
     function throwReagent(k, btn) {
       if (bossBusy || root.classList.contains('is-out')) return;
+      if (!guideState().seen.boss) { guideMark('boss'); guideSync(); }
       setBusy(true);
       if (btn) btn.classList.add('throwing');
       audio.sfx('pour');
@@ -1228,6 +1410,7 @@
     audio.setMood('boss', { tension: 4 + B.p * 0.6 + B.pressure * 0.25, phase: B.p });
     renderHp(); renderFlame(); renderPress(); renderHand(); renderHint();
     setQuip(d.name + ' · ' + ph().name, ph().enterLine, '');
+    guideSync();
   }
 
   /* ══════════════════ 余烬 · 顾伯 ══════════════════ */
@@ -1295,8 +1478,10 @@
           const k = b.getAttribute('data-k');
           const o = L.opts.filter(function (x) { return x.k === k; })[0];
           if (!o || Q.lit[i]) return;
+          guideMark('quiz');
           if (o.ok) {
             b.classList.add('right');
+            if (U.clearScare) U.clearScare();
             $$('.quiz-opt', stage).forEach(function (x) { x.disabled = true; });
             fb.style.display = ''; fb.className = 'quiz-fb good'; fb.textContent = '答对了。' + o.why;
             Q.lit[i] = true;
@@ -1307,11 +1492,14 @@
             nextBtn.textContent = i < 2 ? '下一盏灯 →' : '三盏灯都亮了 →';
             if (Q.lit.every(Boolean)) { Q.finished = true; addNote('n_quiz'); }
             save();
+            guideSync();
           } else {
             b.classList.add('wrong'); b.disabled = true;
             fb.style.display = ''; fb.className = 'quiz-fb bad'; fb.textContent = '不对。' + o.why;
             audio.sfx('wrong'); U.shake(card, 'shake-soft');
+            if (U.jumpscare) U.jumpscare({ slot: 'quiz', pool: ['mask', 'pale', 'patina'], cap: 'heavy' });
             S.stats.wrong++; save();
+            guideSync();
           }
         });
       });
@@ -1326,6 +1514,7 @@
         fb.style.display = ''; fb.className = 'quiz-fb good'; fb.textContent = '这盏灯已经亮了。';
         nextBtn.style.display = ''; nextBtn.textContent = i < 2 ? '下一盏灯 →' : '三盏灯都亮了 →';
       }
+      guideSync();
     }
     function renderDoneStage() {
       stage.innerHTML = '<div class="quiz-done"><p>' + q.allLit + '</p>' +
@@ -1460,13 +1649,13 @@
       unlockAudio();
       S.settings.flash = !S.settings.flash; save(); U.syncHud(); audio.sfx('ui');
       const opt = $('#optFlash'); if (opt) opt.checked = S.settings.flash;
-      U.toast(S.settings.flash ? '弱闪已关：完整闪烁和震动回来了。' : '弱闪已开：强闪减弱，震动收着点。', 2200);
+      U.toast(S.settings.flash ? '弱闪已关：强闪与震动恢复原样。' : '弱闪已开：强闪压暗，震动收敛。', 2200);
     });
     $('#btnMute').addEventListener('click', function () {
       unlockAudio();
       S.settings.muted = !S.settings.muted;
       audio.setMuted(S.settings.muted); save(); U.syncHud();
-      U.toast(S.settings.muted ? '已静音。音效字幕还在。' : '声音回来了。', 1700);
+      U.toast(S.settings.muted ? '已静音。音效字幕照常显示。' : '声音已恢复。', 1700);
     });
     $('#volRange').addEventListener('input', function (e) {
       unlockAudio();
@@ -1496,6 +1685,9 @@
       if (back) back.click();
     });
     U.initShell();
+    const gSkip = $('#guideSkip'); if (gSkip) gSkip.addEventListener('click', guideSkip);
+    const gAgain = $('#btnGuideAgain'); if (gAgain) gAgain.addEventListener('click', guideReset);
+    window.addEventListener('resize', function () { if (S) guideSync(); });
     U.stateRef = function () { return S; };
     bindHud();
     ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) {

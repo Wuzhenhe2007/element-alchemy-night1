@@ -132,15 +132,74 @@
   };
 
   let scareT = null;
+  function wipeScare() {
+    const sc = $('#scare'); if (!sc) return;
+    sc.className = '';
+    sc.removeAttribute('data-face'); sc.removeAttribute('data-power');
+    sc.innerHTML = ''; sc.setAttribute('aria-hidden', 'true');
+  }
+  U.clearScare = function () { clearTimeout(scareT); scareT = null; wipeScare(); };
   U.scare = function (ms) {
     const sc = $('#scare'); if (!sc) return;
+    clearTimeout(scareT); scareT = null;
+    sc.className = ''; sc.removeAttribute('data-face'); sc.removeAttribute('data-power');
     sc.innerHTML = A.scare();
-    sc.classList.remove('on'); void sc.offsetWidth; sc.classList.add('on');
-    clearTimeout(scareT);
+    void sc.offsetWidth; sc.className = 'on'; sc.setAttribute('aria-hidden', 'false');
     scareT = setTimeout(function () {
-      sc.classList.remove('on');
+      sc.className = ''; sc.setAttribute('aria-hidden', 'true');
       setTimeout(function () { if (!sc.classList.contains('on')) sc.innerHTML = ''; }, 420);
     }, ms || 1400);
+  };
+
+  /* ───────── 答错惊跳：按 强度/部位 轮换 2–3 张脸，同处 8–9 秒冷却，弱闪自动降级 ───────── */
+  const FACE_POWER = { pale: 'heavy', patina: 'heavy', mask: 'heavy', glass: 'heavy', hand: 'mid', effigy: 'mid', shadow: 'light', peek: 'light' };
+  const POWER_RANK = { light: 1, mid: 2, heavy: 3 };
+  const JUMP_COOL = { rule: 8000, lock: 8000, cu: 8000, winSpray: 8000, winChoice: 9000, boss: 8500, quiz: 8500 };
+  const JUMP_MS = { heavy: 1060, mid: 860, light: 580 };
+  const jumpState = { last: {}, prev: {}, idx: {}, log: [] };
+  U.jumpLog = jumpState.log;
+  U.jumpscare = function (o) {
+    o = o || {};
+    const sc = $('#scare'); if (!sc) return null;
+    const slot = o.slot || 'misc';
+    const pool = (o.pool && o.pool.length) ? o.pool : ['pale'];
+    const now = Date.now();
+    const cool = o.cooldown !== undefined ? o.cooldown : (JUMP_COOL[slot] !== undefined ? JUMP_COOL[slot] : 8500);
+    if (jumpState.last[slot] && now - jumpState.last[slot] < cool) {
+      jumpState.log.push({ slot: slot, skipped: true, face: null, power: null, t: now });
+      if (jumpState.log.length > 120) jumpState.log.shift();
+      return null;
+    }
+    let face = o.face || pool[(jumpState.idx[slot] || 0) % pool.length];
+    if (!o.face && pool.length > 1 && face === jumpState.prev[slot]) {
+      jumpState.idx[slot] = (jumpState.idx[slot] || 0) + 1;
+      face = pool[jumpState.idx[slot] % pool.length];
+    }
+    jumpState.idx[slot] = (jumpState.idx[slot] || 0) + 1;
+    jumpState.prev[slot] = face;
+    let power = FACE_POWER[face] || 'mid';
+    const cap = o.cap || 'heavy';
+    if (POWER_RANK[power] > POWER_RANK[cap]) power = cap;
+    const art = (A.face && A.face.get) ? A.face.get(face) : A.scare();
+    jumpState.last[slot] = now;
+    clearTimeout(scareT); scareT = null;
+    sc.className = ''; sc.removeAttribute('data-face'); sc.removeAttribute('data-power'); sc.innerHTML = '';
+    void sc.offsetWidth;
+    sc.setAttribute('data-face', face);
+    sc.setAttribute('data-power', power);
+    sc.innerHTML = art;
+    sc.className = 'on jump';
+    sc.setAttribute('aria-hidden', 'false');
+    const ms = o.ms || JUMP_MS[power] || 860;
+    jumpState.log.push({ slot: slot, face: face, power: power, t: now, skipped: false });
+    if (jumpState.log.length > 120) jumpState.log.shift();
+    try { if (H.audio && H.audio.sfx) H.audio.sfx('jump_' + power); } catch (e) { /* 静音/无音频上下文时仍有画面 */ }
+    scareT = setTimeout(function () {
+      if (!sc.classList.contains('jump')) return;
+      sc.className = ''; sc.removeAttribute('data-face'); sc.removeAttribute('data-power');
+      sc.innerHTML = ''; sc.setAttribute('aria-hidden', 'true');
+    }, ms + 60);
+    return { face: face, power: power, ms: ms };
   };
 
   /* ───────── 弹窗 ───────── */
@@ -172,6 +231,7 @@
 
   /* ───────── 场景切换 ───────── */
   U.setScene = function (name, html, endAttr) {
+    if (U.clearScare) U.clearScare();
     const app = $('#app');
     app.setAttribute('data-scene', name);
     if (endAttr) app.setAttribute('data-end', endAttr); else app.removeAttribute('data-end');

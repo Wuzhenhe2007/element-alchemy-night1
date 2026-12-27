@@ -396,3 +396,91 @@ svg.art{display:block; width:100%; height:100%;}
 .eq-chip{display:inline-block; margin-top:5px; padding:3px 8px; background:rgba(0,0,0,.32); border-left:2px solid var(--rust2); font-family:"Cambria Math","Times New Roman",var(--song),serif; font-size:14px; color:#ffd8ab; letter-spacing:.02em;}
 .pz-foot .btn{flex:1 1 auto;}
 .pz-foot .hint-btn{flex:0 0 auto;}
+
+/* ───────── 新手提示条（只在当前这一步出现） ───────── */
+#guide{position:fixed; z-index:80; left:50%; top:calc(var(--hud-h) + 10px); width:max-content; max-width:min(760px, calc(100vw - 32px)); display:flex; align-items:center; gap:10px; padding:8px 10px 8px 12px; color:#f6e9cf; background:linear-gradient(180deg, rgba(35,27,15,.97), rgba(10,12,12,.97)); border:1px solid rgba(240,180,90,.55); border-left:3px solid var(--amber); border-radius:4px; box-shadow:0 12px 34px rgba(0,0,0,.62), inset 0 0 0 1px rgba(255,235,180,.04); opacity:0; visibility:hidden; pointer-events:none; transform:translate(-50%,-10px); transition:opacity .24s ease, transform .24s ease, visibility .24s;}
+#guide.on{opacity:1; visibility:visible; pointer-events:none; transform:translate(-50%,0);}
+.gd-tag{flex:none; font-family:var(--kai); font-size:12.5px; letter-spacing:.08em; color:#1a1108; background:linear-gradient(180deg,var(--amber2),var(--amber)); padding:3px 8px 2px; border-radius:2px; font-weight:700; white-space:nowrap; box-shadow:0 0 14px rgba(240,180,90,.28);}
+.gd-text{font-size:13.5px; line-height:1.6; letter-spacing:.02em; color:#f7ecd8; min-width:0; text-align:left;}
+.gd-skip{flex:none; pointer-events:auto; min-height:32px; padding:4px 9px; font-family:var(--sans); font-size:12px; color:#d2bd94; border:1px solid rgba(240,220,180,.24); border-radius:2px; white-space:nowrap; background:rgba(255,240,200,.04); cursor:pointer; transition:all .16s;}
+.gd-skip:hover,.gd-skip:focus-visible{color:#fff1cd; border-color:rgba(240,180,90,.7); background:rgba(240,180,90,.1); outline:none;}
+#app.guide-on #toast{top:calc(var(--hud-h) + 10px + var(--guide-h, 56px) + 8px);}
+.guide-focus{outline:2px solid var(--amber2) !important; outline-offset:4px;}
+button.guide-focus:not(.win-opts):not(.rules-cols){filter:drop-shadow(0 0 10px rgba(240,180,90,.55));}
+.book-foot-right{display:flex; align-items:center; gap:12px; flex:none;}
+.book-guide-btn{flex:none; font-family:var(--sans); font-size:12px; line-height:1.3; color:var(--amber2); background:rgba(240,180,90,.08); border:1px solid rgba(240,180,90,.42); border-radius:2px; padding:4px 9px; min-height:32px; letter-spacing:.04em; cursor:pointer; transition:all .16s; white-space:nowrap;}
+.book-guide-btn:hover,.book-guide-btn:focus-visible{background:rgba(240,180,90,.18); border-color:var(--amber2); color:#ffe8ba; outline:none;}
+
+@media (max-width:900px){
+  #guide{left:10px; right:10px; width:auto; max-width:none; top:calc(var(--hud-h) + 8px); padding:8px 8px 8px 10px; gap:8px; transform:translateY(-8px);}
+  #guide.on{transform:none;}
+  .gd-tag{font-size:12px; padding:2px 6px 1px;}
+  .gd-text{flex:1 1 190px; font-size:13px; line-height:1.58;}
+  .gd-skip{min-height:40px; min-width:46px; padding:5px 9px; font-size:12.5px;}
+  #app.guide-on #soundcap{opacity:0 !important;}
+  #app.guide-on #toast{top:calc(var(--hud-h) + 8px + var(--guide-h, 62px) + 8px);}
+  .book-foot{flex-wrap:wrap; row-gap:8px;}
+  .book-foot-right{gap:10px; margin-left:auto;}
+  .book-guide-btn{min-height:40px; padding:6px 10px; font-size:12.5px;}
+}
+@media (max-width:620px){
+  .book-foot-save{display:none;}
+  .book-foot-right{gap:6px;}
+}
+@media (max-width:370px){
+  #guide{gap:6px; padding-right:6px;}
+  .gd-tag{font-size:11px; letter-spacing:.03em; padding-left:5px; padding-right:5px;}
+  .gd-text{font-size:12.5px; flex-basis:170px;}
+  .gd-skip{min-width:44px; padding-left:7px; padding-right:7px;}
+}
+
+/* ───────── 新手提示条：暗色烫金 · 旧纸质感（覆盖原型样式） ───────── */
+#guide{background:linear-gradient(180deg, rgba(32,24,13,.975), rgba(8,11,11,.98)); background-image:repeating-linear-gradient(0deg, rgba(255,236,196,.03) 0 1px, transparent 1px 4px), linear-gradient(180deg, rgba(32,24,13,.975), rgba(8,11,11,.98)); border:1px solid rgba(240,180,90,.46); border-left:3px solid var(--amber); box-shadow:0 14px 38px rgba(0,0,0,.66), inset 0 0 0 1px rgba(255,235,180,.05), inset 0 12px 22px rgba(0,0,0,.22);}
+.gd-tag{color:#f3d9a4; background:linear-gradient(180deg, rgba(240,180,90,.22), rgba(240,180,90,.06)); border:1px solid rgba(240,180,90,.52); font-family:var(--kai); font-size:12.5px; letter-spacing:.12em; padding:2px 8px 1px; border-radius:2px; box-shadow:none;}
+.gd-text{font-family:var(--song); font-size:14px; line-height:1.62; letter-spacing:.02em; color:#f4e8d3; text-shadow:0 1px 2px rgba(0,0,0,.6);}
+.gd-skip{color:#d3bd94; border:1px solid rgba(240,220,180,.26); background:rgba(240,180,90,.05); border-radius:2px;}
+.gd-skip:hover,.gd-skip:focus-visible{color:#fff1cd; border-color:rgba(240,180,90,.72); background:rgba(240,180,90,.12);}
+.guide-focus{outline:2px solid var(--amber2) !important; outline-offset:4px; animation:guideGlow 1.6s ease-in-out infinite;}
+@keyframes guideGlow{0%,100%{outline-color:rgba(255,210,130,.95); box-shadow:0 0 0 0 rgba(240,180,90,.0)} 50%{outline-color:rgba(255,225,165,1); box-shadow:0 0 16px 2px rgba(240,180,90,.36)}}
+.reduce-flash .guide-focus{animation:none;}
+
+/* ───────── 答错惊跳（突脸）：全屏独层，pointer-events:none 不挡操作 ───────── */
+#scare.jump{background:#020202;}
+#scare.jump.on{display:block; animation:none;}
+#scare.jump::after{background:radial-gradient(ellipse at 50% 46%, transparent 42%, rgba(0,0,0,.66) 100%);}
+#scare.jump .js-art{width:100%; height:100%; display:block;}
+#scare[data-power="heavy"].on{animation:jumpHeavy 1.06s cubic-bezier(.12,.82,.3,1) both;}
+#scare[data-power="mid"].on{animation:jumpMid .86s cubic-bezier(.12,.82,.3,1) both;}
+#scare[data-power="light"].on{animation:jumpLight .58s ease both;}
+@keyframes jumpHeavy{
+  0%{opacity:0; transform:scale(1.55)}
+  5%{opacity:1; transform:scale(1.02) translate(-1.4%, .7%)}
+  9%{transform:scale(1.075) translate(1.5%, -.8%)}
+  13%{transform:scale(1.03) translate(-.9%, .5%)}
+  17%{transform:scale(1.06) translate(.7%, -.3%)}
+  22%{transform:scale(1.035) translate(-.3%, .2%)}
+  72%{opacity:1; transform:scale(1.04)}
+  100%{opacity:0; transform:scale(.97)}
+}
+@keyframes jumpMid{
+  0%{opacity:0; transform:scale(1.4) translateX(3.5%)}
+  7%{opacity:1; transform:scale(1.02) translateX(0)}
+  12%{transform:scale(1.055) translateX(-1.1%)}
+  18%{transform:scale(1.03) translateX(.5%)}
+  72%{opacity:1; transform:scale(1.03)}
+  100%{opacity:0; transform:scale(.98)}
+}
+@keyframes jumpLight{
+  0%{opacity:0; transform:scale(1.16) translateY(2%)}
+  10%{opacity:.9; transform:scale(1) translateY(0)}
+  58%{opacity:.72; transform:scale(1.01)}
+  100%{opacity:0; transform:scale(1.03)}
+}
+/* 弱闪模式：仍有突脸，但压暗、不频闪、不抖动、缩短时间 */
+.reduce-flash #scare.jump{filter:brightness(.58) saturate(.82);}
+.reduce-flash #scare[data-power="heavy"].on{animation:jumpSoftHeavy .74s ease both;}
+.reduce-flash #scare[data-power="mid"].on{animation:jumpSoftMid .66s ease both;}
+.reduce-flash #scare[data-power="light"].on{animation:jumpSoftLight .5s ease both;}
+@keyframes jumpSoftHeavy{0%{opacity:0; transform:scale(1.14)} 12%{opacity:1; transform:scale(1.025)} 78%{opacity:.96; transform:scale(1.03)} 100%{opacity:0; transform:scale(1)}}
+@keyframes jumpSoftMid{0%{opacity:0; transform:scale(1.1)} 12%{opacity:1; transform:scale(1.015)} 78%{opacity:.94; transform:scale(1.02)} 100%{opacity:0; transform:scale(1)}}
+@keyframes jumpSoftLight{0%{opacity:0} 14%{opacity:.9} 72%{opacity:.8} 100%{opacity:0}}

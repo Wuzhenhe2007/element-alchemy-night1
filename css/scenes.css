@@ -747,3 +747,28 @@ button, .hs, .hschip, .btn, .hud-btn, .rcard, .bottle, .method, .win-opt, .quiz-
   .title-actions .btn{min-height:46px; padding:8px 18px; font-size:17px;}
   .title-actions .btn small{display:inline;}
 }
+
+/* ═════════ 新手提示条：按场景避让标题与主按钮（不挡解谜） ═════════ */
+/* 桌面：右侧有实验/考卷面板的场景，提示条靠左压在上方留白，不盖面板标题 */
+@media (min-width: 901px){
+  #app[data-scene="lock"] #guide,
+  #app[data-scene="cu"] #guide,
+  #app[data-scene="window"] #guide,
+  #app[data-scene="quiz"] #guide{left:clamp(18px, 3vw, 42px); right:auto; width:max-content; max-width:min(470px, 38vw); transform:translateY(-10px);}
+  #app[data-scene="lock"] #guide.on,
+  #app[data-scene="cu"] #guide.on,
+  #app[data-scene="window"] #guide.on,
+  #app[data-scene="quiz"] #guide.on{transform:none;}
+}
+/* Boss：提示条浮在操作区上方（不盖 Boss 名、阶段条、药水按钮与提示按钮） */
+#app[data-scene="boss"] #guide{top:auto; bottom:calc(var(--boss-bottom-h, 150px) + 14px + env(safe-area-inset-bottom, 0px)); max-width:min(680px, calc(100vw - 28px)); transform:translate(-50%, 8px);}
+#app[data-scene="boss"] #guide.on{transform:translate(-50%, 0);}
+@media (max-width: 900px){
+  /* 右栏实验/考卷面板在手机上是流式排布，提示条只压在立绘上沿；规则页则把整张纸往下让 */
+  #app.guide-on[data-scene="rule"] .rules-sheet{margin-top:calc(var(--hud-h) + var(--guide-h, 0px) + 18px);}
+  /* 巷口：标题与进度在画面上沿，提示条改到底部留白处 */
+  #app[data-scene="explore"] #guide{top:auto; bottom:calc(10px + env(safe-area-inset-bottom, 0px)); transform:translateY(8px);}
+  #app[data-scene="explore"] #guide.on{transform:none;}
+  #app[data-scene="boss"] #guide{left:10px; right:10px; width:auto; max-width:none; transform:translateY(8px);}
+  #app[data-scene="boss"] #guide.on{transform:none;}
+}

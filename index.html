@@ -37,8 +37,8 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="shortcut icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="css/base.css?v=night1-20261227-1738">
-<link rel="stylesheet" href="css/scenes.css?v=night1-20261227-1738">
+<link rel="stylesheet" href="css/base.css?v=night1-20261227-1935">
+<link rel="stylesheet" href="css/scenes.css?v=night1-20261227-1935">
 <script>
 /* manifest 只在 http(s) 下挂载：本地 file:// 打开不会因跨源读取 manifest 报控制台错误 */
 (function () {
@@ -65,6 +65,12 @@
 
   <div id="soundcap" role="status" aria-live="polite"></div>
   <div id="toast" role="status" aria-live="polite"></div>
+  <!-- 新手提示：每次只教当前一步；完成动作即收起，可从手记底部重开 -->
+  <aside id="guide" role="region" aria-label="新手提示" aria-hidden="true">
+    <span class="gd-tag">新手提示</span>
+    <div class="gd-text" id="guideText" role="status" aria-live="polite"></div>
+    <button class="gd-skip" id="guideSkip" type="button" aria-label="跳过新手提示，可在手记中重新打开">跳过</button>
+  </aside>
   <div id="rotTip" role="status" aria-live="polite">竖屏体验更好 · 把手机竖起来更稳</div>
 
   <main id="scene" aria-live="polite"></main>
@@ -101,7 +107,7 @@
       <button class="book-tab" data-tab="clue" type="button">线索 <span id="tabClueN">0</span></button>
     </div>
     <div class="book-body" id="bookBody"></div>
-    <div class="book-foot"><span id="bookFootL">现象 · 方程式 · 一句话，都记在这里</span><span>进度自动存在本机</span></div>
+    <div class="book-foot"><span id="bookFootL">现象 · 方程式 · 一句话，都记在这里</span><span class="book-foot-right"><button class="book-guide-btn" id="btnGuideAgain" type="button" title="重新打开游戏里的新手提示，不清空进度">重看新手引导</button><span class="book-foot-save">进度自动存在本机</span></span></div>
   </aside>
 
   <!-- 通用确认框 -->
@@ -127,13 +133,14 @@
   </noscript>
 </div>
 
-<script src="js/data.js"></script>
-<script src="js/art-scenes.js"></script>
-<script src="js/art-rooms.js"></script>
-<script src="js/art-final.js"></script>
-<script src="js/art-boss.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/main.js?v=night1-20261227-1738"></script>
+<script src="js/data.js?v=night1-20261227-1935"></script>
+<script src="js/art-scenes.js?v=night1-20261227-1935"></script>
+<script src="js/art-rooms.js?v=night1-20261227-1935"></script>
+<script src="js/art-final.js?v=night1-20261227-1935"></script>
+<script src="js/art-boss.js?v=night1-20261227-1935"></script>
+<script src="js/art-faces.js?v=night1-20261227-1935"></script>
+<script src="js/audio.js?v=night1-20261227-1935"></script>
+<script src="js/ui.js?v=night1-20261227-1935"></script>
+<script src="js/main.js?v=night1-20261227-1935"></script>
 </body>
 </html>

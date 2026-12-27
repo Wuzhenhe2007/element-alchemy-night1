@@ -323,6 +323,24 @@
         tone(t, 'sine', 96, 28, 1.05, .62); noise(t, .7, 'lowpass', 620, 90, .35);
         noise(t + .03, .5, 'bandpass', 2200, 600, .13, 4);
         break;
+      case 'jump_heavy':
+        noise(t, .26, 'highpass', 5200, 1300, .26, .8);
+        [1040, 1370, 1730, 2210].forEach(function (f) { tone(t, 'sawtooth', f, f * .45, .42, .05); });
+        tone(t, 'sine', 106, 30, .88, .6); noise(t, .6, 'lowpass', 680, 90, .32);
+        tone(t + .05, 'sine', 4200, 3500, .85, .045);
+        noise(t + .02, .42, 'bandpass', 2400, 700, .12, 4);
+        break;
+      case 'jump_mid':
+        noise(t, .2, 'highpass', 3800, 1200, .2, .9);
+        [880, 1170].forEach(function (f) { tone(t, 'sawtooth', f, f * .5, .3, .04); });
+        tone(t, 'sine', 98, 34, .55, .44); noise(t, .35, 'lowpass', 520, 110, .2);
+        tone(t + .04, 'sine', 3200, 2700, .45, .026);
+        break;
+      case 'jump_light':
+        noise(t, .16, 'bandpass', 1700, 620, .16, 2.5);
+        tone(t, 'triangle', 220, 130, .18, .065);
+        noise(t + .05, .22, 'highpass', 4200, 2200, .05, 1.2);
+        break;
       case 'phase':
         tone(t, 'sawtooth', 43, 43, 1.7, .13); tone(t, 'sawtooth', 65, 65, 1.7, .08); tone(t, 'triangle', 131, 98, 1.4, .09);
         noise(t, 1.5, 'lowpass', 360, 110, .12); noise(t + .15, .8, 'bandpass', 2400, 700, .06, 3);
