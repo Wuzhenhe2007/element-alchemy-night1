@@ -22,7 +22,7 @@
         '<button class="hud-btn" id="btnBook" type="button" aria-label="打开炼金手记">' + icon('note') + '<span>手记</span><span id="noteCount">0</span></button>' +
         '<button class="hud-btn" id="btnFlash" type="button" aria-label="切换闪烁强度" title="弱闪模式：减少强闪与震动">' + icon('eye') + '<span>弱闪</span></button>' +
         '<div class="hud-vol">' +
-          '<button class="hud-btn" id="btnMute" type="button" aria-label="静音" title="静音 / 恢复" style="height:26px;padding:0 4px;border:0;background:none">' + icon('sound') + '</button>' +
+          '<button class="hud-btn" id="btnMute" type="button" aria-label="静音" title="静音 / 恢复" aria-pressed="false">' + icon('sound') + '</button>' +
           '<input id="volRange" type="range" min="0" max="100" step="1" value="70" aria-label="音量">' +
         '</div>' +
         '<button class="hud-btn" id="btnRestart" type="button" aria-label="重新开始这一夜">' + icon('rewind') + '<span>重开</span></button>' +

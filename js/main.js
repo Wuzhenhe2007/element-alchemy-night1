@@ -489,22 +489,37 @@
       if (finished || holding) return;
       if (e && e.type === 'pointerdown' && e.button !== undefined && e.button !== 0) return;
       if (e && e.preventDefault) e.preventDefault();
+      if (e && e.pointerId !== undefined && btn.setPointerCapture) { try { btn.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ } }
       holding = true; last = 0;
       root.classList.add('hold-holding'); btn.classList.add('holding');
       ui.classList.remove('gasp');
       $('#holdStateB').textContent = '屏息中';
       raf = requestAnimationFrame(tick);
     }
-    function up() {
+    function up(e) {
       if (!holding) return;
+      if (e && e.type === 'pointerup' && e.pointerId !== undefined && btn.releasePointerCapture) {
+        try { if (!btn.hasPointerCapture || btn.hasPointerCapture(e.pointerId)) btn.releasePointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
+      }
       if (val >= 0.97) complete();
       else { stopRaf(); fail(); }
     }
     btn.addEventListener('pointerdown', down);
     btn.addEventListener('pointerup', up);
     btn.addEventListener('pointercancel', up);
+    btn.addEventListener('lostpointercapture', up);
     btn.addEventListener('pointerleave', function () { if (holding) up(); });
     btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    btn.addEventListener('dragstart', function (e) { e.preventDefault(); });
+    btn.addEventListener('selectstart', function (e) { e.preventDefault(); });
+    if (!window.PointerEvent) {
+      /* 极老内核回退：touch 事件同样支持按住/松手/取消 */
+      btn.addEventListener('touchstart', function (e) { if (e.cancelable) e.preventDefault(); down(e); }, { passive: false });
+      btn.addEventListener('touchend', function (e) { if (e.cancelable) e.preventDefault(); up(); }, { passive: false });
+      btn.addEventListener('touchcancel', function () { up(); });
+      btn.addEventListener('mousedown', down);
+      window.addEventListener('mouseup', up);
+    }
     btn.addEventListener('keydown', function (e) {
       if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { if (e.key === ' ') e.preventDefault(); down(); }
     });

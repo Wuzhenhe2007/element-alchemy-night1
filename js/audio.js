@@ -207,12 +207,21 @@
     src.connect(bp); bp.connect(g); g.connect(layers.fire.bus); src.start(when, Math.random() * 1.5, dur + .05);
   }
 
-  /* 解锁：必须由用户手势调用 */
+  /* 解锁：必须由用户手势调用；任何失败都不影响游戏继续 */
+  function safeResume() {
+    if (!ctx) return;
+    try {
+      if (ctx.state === 'suspended') {
+        const p = ctx.resume();
+        if (p && p.catch) p.catch(function () {});
+      }
+    } catch (e) { /* 忽略 */ }
+  }
   A.unlock = function () {
     const c = ensure();
     if (!c) return false;
     const go = function () {
-      if (c.state === 'suspended') c.resume();
+      safeResume();
       if (!unlocked) {
         unlocked = true;
         A.setVolume(vol); A.setMuted(muted);
@@ -224,6 +233,13 @@
     go();
     return true;
   };
+  /* 微信切后台 / 来电 / 切回前台：恢复被系统挂起的音频，不抛错 */
+  try {
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && unlocked) safeResume(); });
+    window.addEventListener('pageshow', function () { if (unlocked) safeResume(); });
+    window.addEventListener('focus', function () { if (unlocked) safeResume(); });
+  } catch (e) { /* 忽略 */ }
+  A.safeResume = safeResume;
   A.isUnlocked = function () { return !!ctx && unlocked; };
   A.setMuted = function (m) {
     muted = !!m;
