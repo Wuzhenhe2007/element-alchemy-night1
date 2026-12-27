@@ -86,7 +86,7 @@
     return wrap(s, '0 0 1600 1000', '供桌上的三盏回魂灯');
   };
 
-  /* ══════════════════ 章末钩子：纸人借火 ══════════════════ */
+  /* ══════════════════ 第一章章末钩子：纸人白头，白垩村的信 ══════════════════ */
   A.hook = function () {
     const p = P(), r = rng(1201);
     let s = `<defs>${defs(p)}
@@ -150,17 +150,20 @@
     s += `<g fill="none" stroke="#705a3f" stroke-width="3" opacity=".55"><path d="M44 48 q84 -10 172 6 M46 76 q82 -10 168 6 M48 104 q76 -8 162 6 M48 132 q74 -8 158 6 M52 162 q70 -8 150 6 M262 48 q80 -10 160 4 M264 78 q72 -8 154 4 M264 108 q78 -10 156 4 M266 140 q64 -6 140 6"/></g>`;
     s += `<text x="262" y="52" font-family="${FONT}" font-size="26" font-weight="700" fill="#5a2a1a" opacity=".8">第七页</text>`;
     s += `<g class="hook-writing" font-family="${FONT}" font-weight="700">`;
-    s += `<text x="298" y="124" font-size="60" fill="#c2572a" opacity=".5" filter="url(#${p}b6)">明晚，纸人借火</text>`;
-    s += `<text x="298" y="124" font-size="60" fill="url(#${p}copper)">明晚，纸人借火</text>`;
+    s += `<text x="298" y="118" font-size="46" fill="#c2572a" opacity=".5" filter="url(#${p}b6)">白垩村，窑哑了三天</text>`;
+    s += `<text x="298" y="118" font-size="46" fill="url(#${p}copper)">白垩村，窑哑了三天</text>`;
     s += `<text x="370" y="184" font-size="30" fill="#8a3a20">—— 顾长庚</text>`;
     s += `</g>`;
     s += `<g transform="translate(430 172) rotate(6)"><rect x="-18" y="-18" width="36" height="36" fill="none" stroke="#9c2c1f" stroke-width="3.5"/><text x="0" y="8" text-anchor="middle" font-family="${FONT}" font-size="20" fill="#9c2c1f">夜</text></g>`;
     s += `</g>`;
+    /* 纸人身上落的白垩粉与贴地白雾 */
+    s += `<g fill="#eef1ea" opacity=".5">${Array.from({ length: 46 }, function () { const x = 640 + r() * 800, y = 560 + r() * 360; return `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(1 + r() * 3.2).toFixed(1)}" opacity="${(.2 + r() * .5).toFixed(2)}"/>`; }).join('')}</g>`;
+    s += `<g filter="url(#${p}b30)" opacity=".42"><ellipse cx="860" cy="930" rx="520" ry="70" fill="#dfe8e0"/><ellipse cx="1320" cy="960" rx="360" ry="54" fill="#d5dfd6"/></g>`;
     /* 雨与雾 */
     s += `<g opacity=".75">${rainSvg(p, 130, 125, 0, 1600, 0, 1000)}</g>`;
     s += `<g filter="url(#${p}b30)" opacity=".55"><ellipse cx="480" cy="860" rx="420" ry="60" fill="#2a5f62"/><ellipse cx="1220" cy="880" rx="420" ry="70" fill="#12363a"/></g>`;
     s += `<ellipse cx="800" cy="1020" rx="900" ry="180" fill="#020608" opacity=".7" filter="url(#${p}b30)"/>`;
-    return wrap(s, '0 0 1600 1000', '章末钩子：三个纸人抱着没点亮的灯，齐齐转向你');
+    return wrap(s, '0 0 1600 1000', '章末钩子：纸人披着白垩粉，第七页浮出“白垩村，窑哑了三天”');
   };
 
   /* ══════════════════ 天亮（安全收束） ══════════════════ */

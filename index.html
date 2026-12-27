@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>元素炼金屋 · 第一夜：生锈的守门人（恐怖试玩章）</title>
-<meta name="description" content="雨夜、生锈铁门、有人喊出你的名字。中式民俗化学恐怖试玩章——在微信里点开，敢守这一夜吗？">
+<title>元素炼金屋 · 序章《烧杯里的火》→第一章《生锈的守门人》→第二章《哑掉的石灰窑》</title>
+<meta name="description" content="中式民俗化学恐怖三段连玩：序章《烧杯里的火》、第一章《生锈的守门人》、第二章《哑掉的石灰窑》。雨夜三足屋、生锈铁门、哑了三天的石灰窑——敢守到天亮吗？">
 <meta name="theme-color" content="#030607">
 <!-- 微信 / 移动端 -->
 <meta name="format-detection" content="telephone=no,email=no,address=no">
@@ -17,28 +17,28 @@
 <!-- Open Graph / 微信分享卡片 -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="元素炼金屋">
-<meta property="og:title" content="元素炼金屋·第一夜 生锈的守门人">
-<meta property="og:description" content="雨夜、生锈铁门、有人喊出你的名字。中式民俗化学恐怖试玩章——敢在微信里点开吗？">
+<meta property="og:title" content="元素炼金屋 · 序章《烧杯里的火》→第一章《生锈的守门人》→第二章《哑掉的石灰窑》">
+<meta property="og:description" content="雨夜三足屋里的一杯蓝焰，烧出三段中式民俗化学恐怖：冷炉、锈门、哑了三天的石灰窑。">
 <meta property="og:url" content="https://wuzhenhe2007.github.io/element-alchemy-night1/">
 <meta property="og:image" content="https://wuzhenhe2007.github.io/element-alchemy-night1/share-cover.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="元素炼金屋 · 第一夜 生锈的守门人：雨夜熄炉巷，生锈铁门与铜锁">
+<meta property="og:image:alt" content="元素炼金屋 · 三段守夜：序章《烧杯里的火》、第一章《生锈的守门人》、第二章《哑掉的石灰窑》">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="元素炼金屋·第一夜 生锈的守门人">
-<meta name="twitter:description" content="雨夜、生锈铁门、有人喊出你的名字。中式民俗化学恐怖试玩章——敢在微信里点开吗？">
+<meta name="twitter:title" content="元素炼金屋 · 序章《烧杯里的火》→第二章《哑掉的石灰窑》">
+<meta name="twitter:description" content="雨夜三足屋里的一杯蓝焰，烧出三段中式民俗化学恐怖：冷炉、锈门、哑了三天的石灰窑。">
 <meta name="twitter:image" content="https://wuzhenhe2007.github.io/element-alchemy-night1/share-cover.jpg">
-<meta itemprop="name" content="元素炼金屋·第一夜 生锈的守门人">
-<meta itemprop="description" content="雨夜、生锈铁门、有人喊出你的名字。中式民俗化学恐怖试玩章——敢在微信里点开吗？">
+<meta itemprop="name" content="元素炼金屋 · 序章《烧杯里的火》→第二章《哑掉的石灰窑》">
+<meta itemprop="description" content="雨夜三足屋里的一杯蓝焰，烧出三段中式民俗化学恐怖：冷炉、锈门、哑了三天的石灰窑。">
 <meta itemprop="image" content="https://wuzhenhe2007.github.io/element-alchemy-night1/share-cover.jpg">
 <link rel="image_src" href="https://wuzhenhe2007.github.io/element-alchemy-night1/share-cover.jpg">
 <!-- 图标 / manifest（全部本地文件，无外链） -->
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="shortcut icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="css/base.css?v=night1-20261227-1935">
-<link rel="stylesheet" href="css/scenes.css?v=night1-20261227-1935">
+<link rel="stylesheet" href="css/base.css?v=night1-20261228-c3">
+<link rel="stylesheet" href="css/scenes.css?v=night1-20261228-c3">
 <script>
 /* manifest 只在 http(s) 下挂载：本地 file:// 打开不会因跨源读取 manifest 报控制台错误 */
 (function () {
@@ -97,7 +97,7 @@
     <div class="book-head">
       <div>
         <div class="book-kicker">林昭的炼金手记</div>
-        <h2>铜锈巷夜记</h2>
+        <h2>守夜夜记</h2>
       </div>
       <button class="book-close" id="bookClose" type="button" aria-label="合上手记">×</button>
     </div>
@@ -107,7 +107,7 @@
       <button class="book-tab" data-tab="clue" type="button">线索 <span id="tabClueN">0</span></button>
     </div>
     <div class="book-body" id="bookBody"></div>
-    <div class="book-foot"><span id="bookFootL">现象 · 方程式 · 一句话，都记在这里</span><span class="book-foot-right"><button class="book-guide-btn" id="btnGuideAgain" type="button" title="重新打开游戏里的新手提示，不清空进度">重看新手引导</button><span class="book-foot-save">进度自动存在本机</span></span></div>
+    <div class="book-foot"><span id="bookFootL">现象 · 方程式 · 一句话，都记在这里</span><span class="book-foot-right"><button class="book-guide-btn" id="btnBookTitle" type="button" title="回到标题选章；进度不会丢">标题 · 章节</button><button class="book-guide-btn" id="btnGuideAgain" type="button" title="重新打开游戏里的新手提示，不清空进度">重看新手引导</button><span class="book-foot-save">进度自动存在本机</span></span></div>
   </aside>
 
   <!-- 通用确认框 -->
@@ -124,7 +124,7 @@
   <div id="scare" aria-hidden="true"></div>
 
   <!-- 供微信抓取的首图缩略图（视觉隐藏、保留尺寸，不占位） -->
-  <img class="wx-thumb" src="share-cover.jpg" alt="元素炼金屋 · 第一夜 生锈的守门人" width="300" height="300" aria-hidden="true">
+  <img class="wx-thumb" src="share-cover.jpg" alt="元素炼金屋 · 三段守夜：烧杯里的火 / 生锈的守门人 / 哑掉的石灰窑" width="300" height="300" aria-hidden="true">
 
   <noscript>
     <div style="position:fixed;top:0;right:0;bottom:0;left:0;z-index:999;background:#030607;color:#efe4cc;padding:40px;font-family:sans-serif;line-height:1.9">
@@ -133,14 +133,20 @@
   </noscript>
 </div>
 
-<script src="js/data.js?v=night1-20261227-1935"></script>
-<script src="js/art-scenes.js?v=night1-20261227-1935"></script>
-<script src="js/art-rooms.js?v=night1-20261227-1935"></script>
-<script src="js/art-final.js?v=night1-20261227-1935"></script>
-<script src="js/art-boss.js?v=night1-20261227-1935"></script>
-<script src="js/art-faces.js?v=night1-20261227-1935"></script>
-<script src="js/audio.js?v=night1-20261227-1935"></script>
-<script src="js/ui.js?v=night1-20261227-1935"></script>
-<script src="js/main.js?v=night1-20261227-1935"></script>
+<script src="js/data.js?v=night1-20261228-c3"></script>
+<script src="js/data-c2.js?v=night1-20261228-c3"></script>
+<script src="js/art-scenes.js?v=night1-20261228-c3"></script>
+<script src="js/art-rooms.js?v=night1-20261228-c3"></script>
+<script src="js/art-final.js?v=night1-20261228-c3"></script>
+<script src="js/art-p0.js?v=night1-20261228-c3"></script>
+<script src="js/art-ch2.js?v=night1-20261228-c3"></script>
+<script src="js/art-boss.js?v=night1-20261228-c3"></script>
+<script src="js/art-faces.js?v=night1-20261228-c3"></script>
+<script src="js/audio.js?v=night1-20261228-c3"></script>
+<script src="js/ui.js?v=night1-20261228-c3"></script>
+<script src="js/ch-p0.js?v=night1-20261228-c3"></script>
+<script src="js/ch-c2.js?v=night1-20261228-c3"></script>
+<script src="js/ch-c2-boss.js?v=night1-20261228-c3"></script>
+<script src="js/main.js?v=night1-20261228-c3"></script>
 </body>
 </html>

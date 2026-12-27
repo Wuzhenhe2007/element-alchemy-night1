@@ -482,6 +482,148 @@
     return wrap(s, 'hand');
   };
 
+  /* ───────── 9. 白垩墙皮里剥出的脸（第二章） ───────── */
+  A.face.chalk = function () {
+    const p = P(), r = rng(4401);
+    let s = '<defs>' + commonDefs(p) +
+      '<radialGradient id="' + p + 'bg" cx="50%" cy="44%" r="74%"><stop offset="0" stop-color="#1c2928"/><stop offset=".55" stop-color="#0b1111"/><stop offset="1" stop-color="#020303"/></radialGradient>' +
+      '<linearGradient id="' + p + 'wall" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eef0e9"/><stop offset=".45" stop-color="#cfd5cc"/><stop offset=".8" stop-color="#9ba49c"/><stop offset="1" stop-color="#5f6a64"/></linearGradient>' +
+      '<radialGradient id="' + p + 'sock" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#050707"/><stop offset=".75" stop-color="#141a1a"/><stop offset="1" stop-color="#2a3230"/></radialGradient>' +
+      '<radialGradient id="' + p + 'glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#f2a45a" stop-opacity=".55"/><stop offset="1" stop-color="#f2a45a" stop-opacity="0"/></radialGradient>' +
+      '</defs>';
+    s += '<rect width="1600" height="1000" fill="url(#' + p + 'bg)"/>';
+    /* 整面白垩墙 */
+    s += '<rect x="120" y="30" width="1360" height="970" fill="url(#' + p + 'wall)"/>';
+    s += '<rect x="120" y="30" width="1360" height="970" fill="#0b1111" opacity=".14"/>';
+    /* 墙缝与钉孔 */
+    for (let i = 0; i < 6; i++) s += '<path d="M' + (200 + i * 220) + ' 30 V1000" stroke="#8d968e" stroke-width="4" opacity=".35"/>';
+    /* 剥落的破口 */
+    s += '<path d="M800 40 C640 30 470 120 440 300 C414 460 420 610 500 760 C580 890 700 978 800 980 C900 978 1020 890 1100 760 C1180 610 1186 460 1160 300 C1130 120 960 30 800 40Z" fill="#070b0b"/>';
+    /* 破口边卷起的墙皮 */
+    s += '<path d="M800 40 C640 30 470 120 440 300 C414 460 420 610 500 760 C580 890 700 978 800 980 C740 900 660 800 620 680 C580 560 578 420 610 300 C640 180 710 96 800 40Z" fill="#f4f5ef" opacity=".8"/>';
+    /* 脸：从墙里长出来 */
+    s += '<path d="M800 150 C640 150 560 280 552 460 C544 640 630 820 800 880 C970 820 1056 640 1048 460 C1040 280 960 150 800 150Z" fill="#e9ece4"/>';
+    s += '<path d="M800 150 C930 162 1018 290 1040 460 C1048 640 970 820 800 880Z" fill="#0a1010" opacity=".23"/>';
+    /* 墙皮裂块 */
+    s += '<path d="M800 150 L740 250 L790 330 L720 420 L770 520 L700 610 L760 720 L730 820 M800 150 L860 252 L806 336 L876 426 L820 520 L890 606 L836 716 L860 812" fill="none" stroke="#7f8a82" stroke-width="6" opacity=".8" stroke-linejoin="round"/>';
+    s += '<path d="M640 500 l60 34 l-24 60 l64 30 M960 500 l-56 34 l24 56 l-60 34 M690 720 l70 -20 l40 44 M920 720 l-64 -16 l-36 46" fill="none" stroke="#8d968e" stroke-width="5" opacity=".7"/>';
+    /* 剥落缺块露出黑 */
+    s += '<path d="M620 260 l56 -30 l30 50 l-52 34Z M948 250 l56 24 l-14 56 l-58 -22Z M560 600 l48 12 l-8 54 l-48 -10Z M1010 610 l42 -14 l14 52 l-46 16Z" fill="#101514" opacity=".86"/>';
+    /* 眼窝：深洞，洞里两粒窑火 */
+    s += '<ellipse cx="712" cy="452" rx="66" ry="52" fill="url(#' + p + 'sock)"/><ellipse cx="888" cy="452" rx="66" ry="52" fill="url(#' + p + 'sock)"/>';
+    s += '<circle cx="716" cy="456" r="13" fill="#ffb158"/><circle cx="884" cy="456" r="13" fill="#ffb158"/><circle cx="716" cy="456" r="5" fill="#fff4d8"/><circle cx="884" cy="456" r="5" fill="#fff4d8"/>';
+    s += '<circle cx="716" cy="456" r="44" fill="url(#' + p + 'glow)"/><circle cx="884" cy="456" r="44" fill="url(#' + p + 'glow)"/>';
+    /* 鼻：只剩两个塌陷的黑孔 */
+    s += '<path d="M782 560 q18 -16 36 0 q4 22 -18 30 q-22 -8 -18 -30Z" fill="#262d2c"/>';
+    /* 嘴：横向裂开，露出白垩齿 */
+    s += '<path d="M696 684 Q800 648 904 684 Q864 760 800 772 Q736 760 696 684Z" fill="#070a0a"/>';
+    s += '<path d="M712 692 l22 22 l18 -24 l22 26 l20 -26 l20 26 l20 -24 l18 22 l20 -22" fill="none" stroke="#e6eae2" stroke-width="12" stroke-linejoin="round"/>';
+    s += '<path d="M742 742 l18 14 l16 -14 l18 16 l16 -14 l16 12" fill="none" stroke="#cfd5cc" stroke-width="8" opacity=".8"/>';
+    /* 口鼻呼出的白粉 */
+    s += '<ellipse cx="800" cy="800" rx="120" ry="50" fill="#e6ebe4" opacity=".28" filter="url(#' + p + 'b20)"/>';
+    /* 额头裂纹渗出暖光 */
+    s += '<path d="M760 250 l20 44 l-12 30 M836 244 l-16 42 l14 34" fill="none" stroke="#e59a52" stroke-width="5" opacity=".7"/>';
+    s += '<g opacity=".7">' + speckles(4402, 90, '#f2f4ee', 200, 120, 1400, 960, 4) + '</g>';
+    s += '<g fill="none" stroke="#d9dcd3" stroke-width="4" opacity=".6"><path d="M520 220 l40 -20 l14 44 M1090 250 l36 20 l-16 40 M700 860 l40 24 l30 -22"/></g>';
+    s += vignette(p);
+    return wrap(s, 'chalk');
+  };
+
+  /* ───────── 10. 井水里仰起的脸（第二章） ───────── */
+  A.face.well = function () {
+    const p = P(), r = rng(4501);
+    let s = '<defs>' + commonDefs(p) +
+      '<radialGradient id="' + p + 'bg" cx="50%" cy="50%" r="72%"><stop offset="0" stop-color="#0e1f1f"/><stop offset=".6" stop-color="#060c0d"/><stop offset="1" stop-color="#010202"/></radialGradient>' +
+      '<radialGradient id="' + p + 'water" cx="50%" cy="54%" r="58%"><stop offset="0" stop-color="#173a3a"/><stop offset=".55" stop-color="#0b2021"/><stop offset="1" stop-color="#030a0b"/></radialGradient>' +
+      '<radialGradient id="' + p + 'skin" cx="50%" cy="42%" r="64%"><stop offset="0" stop-color="#eef0e8"/><stop offset=".5" stop-color="#c4ccc2"/><stop offset=".85" stop-color="#7e8c86"/><stop offset="1" stop-color="#3f4c49"/></radialGradient>' +
+      '<radialGradient id="' + p + 'eye" cx="50%" cy="48%" r="55%"><stop offset="0" stop-color="#fffef6"/><stop offset=".7" stop-color="#d8ddd2"/><stop offset="1" stop-color="#7c8882"/></radialGradient>' +
+      '<radialGradient id="' + p + 'halo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#bfe3d8" stop-opacity=".22"/><stop offset="1" stop-color="#bfe3d8" stop-opacity="0"/></radialGradient>' +
+      '</defs>';
+    s += '<rect width="1600" height="1000" fill="url(#' + p + 'bg)"/>';
+    s += '<ellipse cx="800" cy="520" rx="600" ry="520" fill="url(#' + p + 'halo)"/>';
+    /* 井口石圈 */
+    s += '<path d="M120 500 C120 200 420 60 800 60 C1180 60 1480 200 1480 500 C1480 800 1180 940 800 940 C420 940 120 800 120 500Z" fill="#1a2322" stroke="#3d4a47" stroke-width="14"/>';
+    s += '<path d="M230 500 C230 270 480 150 800 150 C1120 150 1370 270 1370 500 C1370 730 1120 850 800 850 C480 850 230 730 230 500Z" fill="url(#' + p + 'water)" stroke="#e6eae2" stroke-width="10"/>';
+    /* 井沿白垢 */
+    s += '<path d="M236 480 q40 26 80 0 q40 24 80 0 q40 26 80 0 q40 24 80 0 q40 26 80 0 q40 24 80 0 q40 26 80 0 q40 24 80 0 q40 26 80 0 q40 24 80 0 q40 26 80 0" fill="none" stroke="#f1f4ee" stroke-width="12" opacity=".7" transform="translate(0 -16)"/>';
+    /* 水波 */
+    for (let i = 0; i < 5; i++) s += '<ellipse cx="800" cy="520" rx="' + (300 + i * 70) + '" ry="' + (210 + i * 50) + '" fill="none" stroke="#9fc4c0" stroke-width="3" opacity="' + (0.2 - i * 0.03).toFixed(2) + '"/>';
+    /* 水里的脸：仰面朝上 */
+    s += '<ellipse cx="800" cy="520" rx="290" ry="320" fill="#04100f" opacity=".7" filter="url(#' + p + 'b20)"/>';
+    /* 湿发铺在水里 */
+    s += '<path d="M800 190 C620 190 500 320 480 520 C460 700 560 860 660 900 C600 760 580 600 610 460 C640 330 720 250 800 240 C880 250 960 330 990 460 C1020 600 1000 760 940 900 C1040 860 1140 700 1120 520 C1100 320 980 190 800 190Z" fill="#061211"/>';
+    for (let i = 0; i < 12; i++) { const x = 470 + r() * 660, y = 610 + r() * 290; s += '<path d="M' + x.toFixed(0) + ' ' + y.toFixed(0) + ' q' + (-40 + r() * 80).toFixed(0) + ' 50 ' + (-30 + r() * 60).toFixed(0) + ' 110" fill="none" stroke="#0d2220" stroke-width="' + (6 + r() * 8).toFixed(1) + '" opacity=".8"/>'; }
+    /* 脸 */
+    s += '<path d="M800 250 C660 250 592 360 588 520 C584 670 680 800 800 840 C920 800 1016 670 1012 520 C1008 360 940 250 800 250Z" fill="url(#' + p + 'skin)"/>';
+    s += '<path d="M800 250 C910 260 990 370 1012 520 C1016 670 920 800 800 840Z" fill="#061311" opacity=".28"/>';
+    /* 水痕、白垢纹 */
+    s += '<path d="M640 420 q60 20 110 0 M850 420 q60 20 110 0 M700 660 q100 30 200 0 M660 720 q140 36 280 0" fill="none" stroke="#6f7f79" stroke-width="5" opacity=".5"/>';
+    /* 眼：大睁着向上看 */
+    s += '<ellipse cx="716" cy="470" rx="68" ry="46" fill="url(#' + p + 'eye)" stroke="#3f4c48" stroke-width="6"/><ellipse cx="884" cy="470" rx="68" ry="46" fill="url(#' + p + 'eye)" stroke="#3f4c48" stroke-width="6"/>';
+    s += '<circle cx="722" cy="462" r="20" fill="#0a1a18"/><circle cx="878" cy="462" r="20" fill="#0a1a18"/><circle cx="728" cy="456" r="6" fill="#f2f6ee"/><circle cx="884" cy="456" r="6" fill="#f2f6ee"/>';
+    /* 眼下白垢泪痕 */
+    s += '<path d="M688 530 q20 50 10 90 M744 536 q8 46 -2 80 M858 536 q4 44 14 78 M912 530 q-14 50 -4 90" fill="none" stroke="#e9ede5" stroke-width="6" opacity=".6"/>';
+    /* 鼻与嘴：微张，水从口里涌出 */
+    s += '<path d="M790 556 q10 -12 20 0 q2 16 -10 22 q-12 -6 -10 -22Z" fill="#4a5a55"/>';
+    s += '<path d="M730 668 Q800 648 870 668 Q838 738 800 744 Q762 738 730 668Z" fill="#04100f"/>';
+    s += '<path d="M744 674 l18 16 l16 -18 l16 18 l16 -18 l16 16 l14 -14" fill="none" stroke="#dfe4db" stroke-width="9" opacity=".85"/>';
+    /* 从水里伸上来的手：扒着井壁/伸向屏幕 */
+    s += '<path d="M960 760 C1010 700 1070 690 1108 730 C1128 754 1100 782 1066 770 C1034 760 1012 786 990 820 C972 848 936 836 944 800Z" fill="#c9d1c7" stroke="#6a7772" stroke-width="5"/>';
+    s += '<path d="M1100 724 q40 -12 62 18 q-18 16 -40 4 M1112 764 q38 4 48 34 q-22 10 -38 -8 M1094 800 q30 12 30 44 q-24 2 -34 -22" fill="none" stroke="#eef0e8" stroke-width="16" stroke-linecap="round"/>';
+    s += '<path d="M960 760 C1010 700 1070 690 1108 730" fill="none" stroke="#eef0e8" stroke-width="6" opacity=".4"/>';
+    /* 水面碎光 */
+    for (let i = 0; i < 18; i++) s += '<ellipse cx="' + (300 + r() * 1000).toFixed(0) + '" cy="' + (260 + r() * 580).toFixed(0) + '" rx="' + (20 + r() * 60).toFixed(0) + '" ry="5" fill="#d9ece4" opacity="' + (0.04 + r() * 0.08).toFixed(2) + '"/>';
+    s += '<g opacity=".55">' + speckles(4502, 50, '#dfe8e0', 380, 200, 1220, 900, 3) + '</g>';
+    s += vignette(p);
+    return wrap(s, 'well');
+  };
+
+  /* ───────── 11. 窑口深处的白脸（第二章） ───────── */
+  A.face.maw = function () {
+    const p = P(), r = rng(4601);
+    let s = '<defs>' + commonDefs(p) +
+      '<radialGradient id="' + p + 'bg" cx="50%" cy="46%" r="74%"><stop offset="0" stop-color="#2a1d12"/><stop offset=".4" stop-color="#120c08"/><stop offset="1" stop-color="#020202"/></radialGradient>' +
+      '<radialGradient id="' + p + 'fire" cx="50%" cy="58%" r="50%"><stop offset="0" stop-color="#ffb158" stop-opacity=".8"/><stop offset=".45" stop-color="#c8581f" stop-opacity=".4"/><stop offset="1" stop-color="#c8581f" stop-opacity="0"/></radialGradient>' +
+      '<linearGradient id="' + p + 'lip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2f4ee"/><stop offset=".6" stop-color="#c6cdc3"/><stop offset="1" stop-color="#77837d"/></linearGradient>' +
+      '<radialGradient id="' + p + 'face" cx="50%" cy="40%" r="62%"><stop offset="0" stop-color="#f3f4ee"/><stop offset=".55" stop-color="#cbd2c8"/><stop offset="1" stop-color="#6f7c76"/></radialGradient>' +
+      '</defs>';
+    s += '<rect width="1600" height="1000" fill="url(#' + p + 'bg)"/>';
+    s += '<ellipse cx="800" cy="600" rx="560" ry="480" fill="url(#' + p + 'fire)"/>';
+    /* 窑口：上下两排白垩“牙”像嘴一样包住 */
+    for (let i = 0; i < 9; i++) {
+      const x = 140 + i * 160, len = 150 + Math.sin(i * 1.3) * 50 + r() * 50;
+      s += '<path d="M' + x + ' 0 q40 ' + (len * .7).toFixed(0) + ' 80 0 q-16 ' + len.toFixed(0) + ' -40 ' + (len + 26).toFixed(0) + ' q-24 -26 -40 -' + (len + 26).toFixed(0) + 'Z" fill="url(#' + p + 'lip)" opacity=".9"/>';
+      s += '<path d="M' + (x + 30) + ' 1000 q40 -' + (len * .6).toFixed(0) + ' 80 0 q-16 -' + (len * .8).toFixed(0) + ' -40 -' + (len + 10).toFixed(0) + ' q-24 ' + (len * .8).toFixed(0) + ' -40 ' + (len + 10).toFixed(0) + 'Z" fill="url(#' + p + 'lip)" opacity=".8"/>';
+    }
+    /* 白雾从窑膛里往外涌 */
+    s += '<ellipse cx="800" cy="760" rx="480" ry="170" fill="#e8ede6" opacity=".22" filter="url(#' + p + 'b20)"/>';
+    s += '<ellipse cx="560" cy="860" rx="260" ry="90" fill="#e8ede6" opacity=".26" filter="url(#' + p + 'b20)"/>';
+    /* 白脸：巨大，从窑膛里探出来 */
+    s += '<path d="M800 90 C560 90 440 270 430 520 C420 740 560 920 800 960 C1040 920 1180 740 1170 520 C1160 270 1040 90 800 90Z" fill="url(#' + p + 'face)"/>';
+    s += '<path d="M800 90 C960 104 1100 280 1160 520 C1180 740 1040 920 800 960Z" fill="#0a0806" opacity=".3"/>';
+    /* 白垩裂纹 */
+    s += '<path d="M800 90 L740 220 L800 320 L730 430 L790 540 L720 650 L780 760 L740 870 M800 90 L866 224 L806 326 L876 432 L816 540 L886 648 L826 756 L856 868" fill="none" stroke="#6f7a73" stroke-width="8" opacity=".8" stroke-linejoin="round"/>';
+    s += '<path d="M560 400 l70 40 l-30 70 l80 30 M1040 400 l-64 40 l28 66 l-72 36 M640 780 l80 -24 l44 50 M960 780 l-72 -20 l-42 52" fill="none" stroke="#7d8880" stroke-width="6" opacity=".7"/>';
+    /* 剥落缺块 */
+    s += '<path d="M540 250 l70 -34 l34 60 l-64 40Z M1010 240 l66 30 l-18 64 l-68 -28Z M470 640 l60 16 l-10 68 l-60 -14Z M1090 650 l52 -18 l18 64 l-56 20Z" fill="#120d09" opacity=".85"/>';
+    /* 眼窝：两团窑火 */
+    s += '<ellipse cx="650" cy="470" rx="88" ry="66" fill="#060404"/><ellipse cx="950" cy="470" rx="88" ry="66" fill="#060404"/>';
+    s += '<ellipse cx="654" cy="476" rx="30" ry="24" fill="#ffb158"/><ellipse cx="954" cy="476" rx="30" ry="24" fill="#ffb158"/>';
+    s += '<ellipse cx="654" cy="476" rx="12" ry="14" fill="#fff6dc"/><ellipse cx="954" cy="476" rx="12" ry="14" fill="#fff6dc"/>';
+    s += '<ellipse cx="654" cy="476" rx="110" ry="80" fill="#ff9a45" opacity=".3" filter="url(#' + p + 'b20)"/><ellipse cx="954" cy="476" rx="110" ry="80" fill="#ff9a45" opacity=".3" filter="url(#' + p + 'b20)"/>';
+    /* 鼻：两个黑孔 */
+    s += '<path d="M770 600 q30 -24 60 0 q6 34 -30 46 q-36 -12 -30 -46Z" fill="#1c1510"/>';
+    /* 嘴：大张的黑洞，白垩齿成排 */
+    s += '<path d="M600 720 Q800 660 1000 720 Q950 880 800 900 Q650 880 600 720Z" fill="#060303"/>';
+    s += '<path d="M626 728 l30 34 l26 -36 l28 40 l26 -40 l28 42 l26 -42 l28 42 l26 -40 l26 36 l30 -34" fill="none" stroke="#eef0e8" stroke-width="16" stroke-linejoin="round"/>';
+    s += '<path d="M672 830 l26 26 l24 -24 l26 28 l24 -28 l26 28 l22 -26 l24 22" fill="none" stroke="#cfd5cc" stroke-width="12" opacity=".85"/>';
+    /* 嘴里的白雾 */
+    s += '<ellipse cx="800" cy="900" rx="200" ry="70" fill="#eef2eb" opacity=".26" filter="url(#' + p + 'b20)"/>';
+    s += '<g opacity=".55">' + speckles(4602, 70, '#eef1ea', 420, 200, 1180, 920, 3.4) + '</g>';
+    s += vignette(p);
+    return wrap(s, 'maw');
+  };
+
   /* 取任意一张脸；未知名字退回守门人（旧 A.scare） */
   A.face.get = function (kind) {
     if (A.face[kind] && typeof A.face[kind] === 'function') return A.face[kind]();

@@ -89,6 +89,8 @@
     const bf = $('#btnFlash'); if (bf) bf.classList.toggle('on', !!S.settings.flash);
     const bm = $('#btnMute'); if (bm) { bm.innerHTML = icon(S.settings.muted ? 'mute' : 'sound'); bm.setAttribute('aria-pressed', S.settings.muted ? 'true' : 'false'); }
     const vr = $('#volRange'); if (vr) vr.value = Math.round(S.settings.vol * 100);
+    const ch = (H.data.chapters || [])[S.chapter || 0];
+    if (ch) { const hn = $('.hud-night'), ht = $('.hud-title'); if (hn) hn.textContent = ch.night; if (ht) ht.textContent = ch.title; }
     const app = $('#app'); app.classList.toggle('reduce-flash', !S.settings.flash);
   };
 
@@ -152,9 +154,9 @@
   };
 
   /* ───────── 答错惊跳：按 强度/部位 轮换 2–3 张脸，同处 8–9 秒冷却，弱闪自动降级 ───────── */
-  const FACE_POWER = { pale: 'heavy', patina: 'heavy', mask: 'heavy', glass: 'heavy', hand: 'mid', effigy: 'mid', shadow: 'light', peek: 'light' };
+  const FACE_POWER = { pale: 'heavy', patina: 'heavy', mask: 'heavy', glass: 'heavy', hand: 'mid', effigy: 'mid', shadow: 'light', peek: 'light', chalk: 'heavy', maw: 'heavy', well: 'mid' };
   const POWER_RANK = { light: 1, mid: 2, heavy: 3 };
-  const JUMP_COOL = { rule: 8000, lock: 8000, cu: 8000, winSpray: 8000, winChoice: 9000, boss: 8500, quiz: 8500 };
+  const JUMP_COOL = { rule: 8000, lock: 8000, cu: 8000, winSpray: 8000, winChoice: 9000, boss: 8500, quiz: 8500, p0lab: 6500, c2well: 8500, c2powder: 8500, c2clog: 8500, c2boss: 8500, c2quiz: 8500, c2talk: 8000 };
   const JUMP_MS = { heavy: 1060, mid: 860, light: 580 };
   const jumpState = { last: {}, prev: {}, idx: {}, log: [] };
   U.jumpLog = jumpState.log;
@@ -358,7 +360,7 @@
     } else if (U.bookTab === 'rule') {
       $('#bookFootL').textContent = '夜规会改。被吓过一次，才记得住。';
       if (S.clues.indexOf('c_rule') < 0) {
-        html = '<div class="book-empty">还没抄下夜规。<br>檐柱上钉着一块被雨泡黑的木牌。</div>';
+        html = '<div class="book-empty">还没抄下夜规。<br>檐柱上钉着一块被雨泡黑的木牌。白垩村的窑规，要等老秦亲口说。</div>';
       } else {
         html += '<div class="book-section-title">《铜锈巷夜规》· 抄本</div>';
         ['lamp', 'lock', 'paper', 'mirror'].forEach(function (id) {
@@ -368,6 +370,12 @@
         if (S.ruleRev) {
           const rv = D.ruleRev;
           html += '<div class="rule-note rev"><span class="rn">改</span><h4>' + rv.title + '</h4><p>' + rv.b + '</p></div>';
+        }
+        if (D.c2 && D.c2.rules && S.clues.indexOf('c2_rule') >= 0) {
+          html += '<div class="book-section-title">《白垩村窑规》· 老秦口述</div>';
+          D.c2.rules.forEach(function (r) {
+            html += '<div class="rule-note"><span class="rn">' + r.n + '</span><h4>' + r.title + '</h4><p>' + r.text + '</p></div>';
+          });
         }
       }
     } else {
@@ -384,7 +392,7 @@
     body.innerHTML = html;
     const tn = $('#tabNoteN'), tr = $('#tabRuleN'), tc = $('#tabClueN');
     if (tn) tn.textContent = S.notes.length;
-    if (tr) tr.textContent = 4 + (S.ruleRev ? 1 : 0);
+    if (tr) tr.textContent = 4 + (S.ruleRev ? 1 : 0) + ((D.c2 && D.c2.rules && S.clues.indexOf('c2_rule') >= 0) ? D.c2.rules.length : 0);
     if (tc) tc.textContent = S.clues.length;
   };
 })();

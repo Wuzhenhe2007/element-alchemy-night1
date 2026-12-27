@@ -31,7 +31,15 @@
     bossend:  { rain: .14, fire: .3,  box: .46, drone: 0,   choir: 0,   heart: -1 },
     quiz:     { rain: .18, fire: .45, box: .34, drone: 0,   choir: 0,   heart: -1 },
     dawn:     { rain: .06, fire: .12, box: .6,  drone: 0,   choir: 0,   heart: -1 },
-    hook:     { rain: .92, fire: 0,   box: .55, drone: .12, choir: 0,   heart: -1 }
+    hook:     { rain: .92, fire: 0,   box: .55, drone: .12, choir: 0,   heart: -1 },
+    p0room:   { rain: .5,  fire: .1,  box: 0,   drone: .2,  choir: 0,   heart: -1 },
+    p0fire:   { rain: .22, fire: .85, box: .3,  drone: 0,   choir: 0,   heart: -1 },
+    village:  { rain: .62, fire: 0,   box: 0,   drone: .3,  choir: .12, heart: -1 },
+    c2lab:    { rain: .32, fire: .12, box: .04, drone: .16, choir: 0,   heart: -1 },
+    c2bossintro: { rain: .2, fire: 0, box: 0, drone: .74, choir: .36, heart: 0 },
+    c2boss:   { rain: 0,   fire: .08, box: 0,   drone: .68, choir: .6,  heart: 1 },
+    c2dawn:   { rain: .05, fire: .32, box: .5,  drone: 0,   choir: 0,   heart: -1 },
+    c2hook:   { rain: .5,  fire: 0,   box: .3,  drone: .32, choir: .2,  heart: -1 }
   };
 
   function now() { return ctx ? ctx.currentTime : 0; }
@@ -355,6 +363,9 @@
       case 'dawn': [50, 57, 62, 66, 69].forEach(function (n, i) { boxNote(n + 12, t + i * .18, .8, 0, .9); }); noise(t, 2.2, 'bandpass', 500, 1800, .035, 1.5); break;
       case 'thunder': noise(t, 2.2, 'lowpass', 140, 60, .24); tone(t, 'sine', 52, 30, 1.8, .18); break;
       case 'bell': [820, 1230, 1640, 2460].forEach(function (f, i) { tone(t, 'sine', f, f * .995, 1.6 - i * .2, .05 / (i + 1)); }); break;
+      case 'steam': noise(t, .95, 'highpass', 5200, 1800, .16, .9); noise(t + .05, .7, 'bandpass', 2400, 900, .08, 1.6); tone(t, 'sine', 120, 60, .5, .14); break;
+      case 'gush': noise(t, .8, 'bandpass', 700, 1900, .15, 1.8); tone(t, 'sine', 180, 90, .3, .08); break;
+      case 'rumble': tone(t, 'sine', 46, 28, 1.4, .3); noise(t, 1.3, 'lowpass', 220, 70, .2); break;
       default: tone(t, 'triangle', 440, 360, .08, .05);
     }
     return true;
