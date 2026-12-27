@@ -154,9 +154,9 @@
   };
 
   /* ───────── 答错惊跳：按 强度/部位 轮换 2–3 张脸，同处 8–9 秒冷却，弱闪自动降级 ───────── */
-  const FACE_POWER = { pale: 'heavy', patina: 'heavy', mask: 'heavy', glass: 'heavy', hand: 'mid', effigy: 'mid', shadow: 'light', peek: 'light', chalk: 'heavy', maw: 'heavy', well: 'mid' };
+  const FACE_POWER = { pale: 'heavy', patina: 'heavy', mask: 'heavy', glass: 'heavy', hand: 'mid', effigy: 'mid', shadow: 'light', peek: 'light', chalk: 'heavy', maw: 'heavy', well: 'mid', namesake: 'heavy', furnace: 'heavy', self: 'heavy', acid: 'heavy', mirror: 'heavy', facet: 'heavy', clock: 'heavy', brine: 'heavy', bloom: 'heavy', attar: 'heavy', tower: 'heavy' };
   const POWER_RANK = { light: 1, mid: 2, heavy: 3 };
-  const JUMP_COOL = { rule: 8000, lock: 8000, cu: 8000, winSpray: 8000, winChoice: 9000, boss: 8500, quiz: 8500, p0lab: 6500, c2well: 8500, c2powder: 8500, c2clog: 8500, c2boss: 8500, c2quiz: 8500, c2talk: 8000 };
+  const JUMP_COOL = { rule: 8000, lock: 8000, cu: 8000, winSpray: 8000, winChoice: 9000, boss: 8500, quiz: 8500, p0lab: 6500, c2well: 8500, c2powder: 8500, c2clog: 8500, c2boss: 8500, c2quiz: 8500, c2talk: 8000, f3deduce: 8500, f3fe: 8500, f3burn: 8500, f3cell: 8500, f3peak: 9000, f3bossenter: 9000, f3boss: 8500, f3quiz: 8500 };
   const JUMP_MS = { heavy: 1060, mid: 860, light: 580 };
   const jumpState = { last: {}, prev: {}, idx: {}, log: [] };
   U.jumpLog = jumpState.log;
@@ -276,6 +276,12 @@
     dawn: function () { H.audio.sfx('dawn'); U.flash('amber'); },
     hookNight: function () { H.audio.sfx('bell'); },
     note: function () { H.audio.sfx('page'); },
+    /* 终章 */
+    coal: function () { H.audio.sfx('coal'); U.flash('amber'); },
+    sand: function () { H.audio.sfx('sand'); U.flash('dark'); },
+    blue: function () { H.audio.sfx('blue'); U.flash('teal'); },
+    lampOut: function () { H.audio.sfx('lampOut'); U.flash('dark'); },
+    glow: function () { H.audio.sfx('glow'); U.flash('amber'); },
     quiet: function () {}
   };
 
@@ -378,6 +384,12 @@
           });
         }
       }
+      if (D.f3 && D.f3.rules && S.clues.indexOf('c3_rule') >= 0) {
+        html += '<div class="book-section-title">《地炉三律》· 顾伯守了三十年</div>';
+        D.f3.rules.forEach(function (r) {
+          html += '<div class="rule-note"><span class="rn">' + r.n + '</span><h4>' + r.title + '</h4><p>' + r.text + '</p></div>';
+        });
+      }
     } else {
       $('#bookFootL').textContent = '线索会自己拼起来。';
       html += '<div class="book-section-title">巷子里捡到的线索 · ' + S.clues.length + ' / ' + D.clueOrder.length + '</div>';
@@ -392,7 +404,7 @@
     body.innerHTML = html;
     const tn = $('#tabNoteN'), tr = $('#tabRuleN'), tc = $('#tabClueN');
     if (tn) tn.textContent = S.notes.length;
-    if (tr) tr.textContent = 4 + (S.ruleRev ? 1 : 0) + ((D.c2 && D.c2.rules && S.clues.indexOf('c2_rule') >= 0) ? D.c2.rules.length : 0);
+    if (tr) tr.textContent = 4 + (S.ruleRev ? 1 : 0) + ((D.c2 && D.c2.rules && S.clues.indexOf('c2_rule') >= 0) ? D.c2.rules.length : 0) + ((D.f3 && D.f3.rules && S.clues.indexOf('c3_rule') >= 0) ? D.f3.rules.length : 0);
     if (tc) tc.textContent = S.clues.length;
   };
 })();

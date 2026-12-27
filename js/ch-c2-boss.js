@@ -391,9 +391,11 @@
         '<div class="scene-art">' + A.c2Hook() + '</div>' +
       '</div>', 'hook');
     U.say(D.c2.hook, function () {
+      /* 第二章到此通关：解锁第三章《酸雾高地》；此时还不是全部通关，done 留给终章写 */
       const st = S();
-      st.done = true;
       st.flags.c2Done = true;
+      st.done = false;
+      H.core.unlock(3);
       st.sub.end = 'done';
       H.core.save();
       H.core.enterStep('c2_end');
@@ -415,21 +417,24 @@
       stat('3 / 3', '回魂窑灯') +
       stat(String(s.stats.wrong || 0), '试错次数') +
       stat(String(s.stats.hints || 0), '用过的提示') +
-      stat(mins + ' 分', '三段累计用时');
+      stat(mins + ' 分', '守夜累计用时');
+    const out = s.flags && s.flags.finalDone;
     const html = '<div class="end-card c2-endcard" id="endCard">' +
       '<div class="end-left">' +
-        '<div class="end-seal-row"><span class="end-seal">完</span><span class="end-kicker">' + E.kicker + '</span></div>' +
+        '<div class="end-seal-row"><span class="end-seal">' + (out ? '完' : '封') + '</span><span class="end-kicker">' + E.kicker + '</span></div>' +
         '<h2 class="end-title">' + E.title + '</h2>' +
         '<div class="end-tag">' + E.tag + '</div>' +
-        '<div class="end-next"><small>' + E.next + '</small><b>三足屋底下，少的那只脚</b><span>' + E.nextText + '</span></div>' +
+        '<div class="end-next"><small>' + E.next + '</small><b>' + (out ? '十二夜 · 已通关' : '酸雾高地，纸上的字还没干') + '</b><span>' + (out ? '十二夜已走完。重走任一章，手记与线索不会丢；也可以回到最后一夜，换一条路。' : E.nextText) + '</span></div>' +
       '</div>' +
       '<div class="end-right">' +
         '<div class="end-stats">' + stats + '</div>' +
-        '<div class="end-actions"><button class="btn primary" id="btnEndTitle" type="button">' + E.btnTitle + '</button><button class="btn ghost" id="btnReplayC2" type="button">' + E.btnReplay + '</button></div>' +
-        '<div class="end-note">序章、第一章、第二章都已记进手记。重走任一章，手记与线索不会丢。</div>' +
+        '<div class="end-actions"><button class="btn primary" id="btnToF3" type="button">' + E.btnNext + '</button><button class="btn ghost" id="btnReplayC2" type="button">' + E.btnReplay + '</button><button class="btn ghost" id="btnEndTitle" type="button">' + E.btnTitle + '</button></div>' +
+        '<div class="end-note">第三章《酸雾高地》已解锁：顺着白垩村北坡的酸雾往上走。手记、线索与这一夜的进度都已存好。</div>' +
       '</div>' +
     '</div>';
     U.setScene('ending', '<div class="scene scene-ending end-done scene-c2end"><div class="scene-art">' + A.c2Hook() + '</div>' + html + '</div>', 'done');
+    const bf = $('#btnToF3');
+    if (bf) bf.addEventListener('click', function () { audio.sfx('page'); H.core.startChapter(3); });
     const bt = $('#btnEndTitle');
     if (bt) bt.addEventListener('click', function () { audio.sfx('ui'); H.core.toTitle(); });
     const rp = $('#btnReplayC2');

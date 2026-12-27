@@ -39,8 +39,49 @@
     c2bossintro: { rain: .2, fire: 0, box: 0, drone: .74, choir: .36, heart: 0 },
     c2boss:   { rain: 0,   fire: .08, box: 0,   drone: .68, choir: .6,  heart: 1 },
     c2dawn:   { rain: .05, fire: .32, box: .5,  drone: 0,   choir: 0,   heart: -1 },
-    c2hook:   { rain: .5,  fire: 0,   box: .3,  drone: .32, choir: .2,  heart: -1 }
+    c2hook:   { rain: .5,  fire: 0,   box: .3,  drone: .32, choir: .2,  heart: -1 },
+    /* ── 终章 · 地炉与第三夜 ── */
+    f3cellar: { rain: .42, fire: 0,   box: .1,  drone: .34, choir: .14, heart: -1 },
+    f3hall:   { rain: .05, fire: .34, box: .1,  drone: .28, choir: .16, heart: -1 },
+    f3lab:    { rain: .06, fire: .22, box: .2,  drone: .14, choir: 0,   heart: -1 },
+    f3deduce: { rain: .05, fire: .2,  box: .12, drone: .22, choir: .08, heart: -1 },
+    f3peak:   { rain: 0,   fire: .46, box: .16, drone: .5,  choir: .46, heart: 0 },
+    f3bossintro: { rain: 0, fire: .14, box: 0,  drone: .84, choir: .42, heart: 0 },
+    f3boss:   { rain: 0,   fire: .18, box: 0,   drone: .76, choir: .68, heart: 1 },
+    f3after:  { rain: .04, fire: .14, box: .4,  drone: .1,  choir: .08, heart: -1 },
+    f3quiz:   { rain: .03, fire: .3,  box: .3,  drone: .08, choir: 0,   heart: -1 },
+    f3choice: { rain: 0,   fire: .38, box: .34, drone: .14, choir: .1,  heart: -1 },
+    f3dawn:   { rain: 0,   fire: .18, box: .66, drone: 0,   choir: 0,   heart: -1 },
+    f3stove:  { rain: 0,   fire: .06, box: .68, drone: 0,   choir: 0,   heart: -1 },
+    f3staff:  { rain: 0,   fire: .08, box: .5,  drone: 0,   choir: .14, heart: -1 }
   };
+
+  /* 第三至十章：每章独立配乐底色（雨/火/盒/低鸣/人声/心跳配比各不相同） */
+  (function () {
+    const G = {
+      3:  { rain: .78, fire: 0,   box: .34, drone: .30, choir: .14, heart: -1 },   /* 酸雾：潮湿、失谐 */
+      4:  { rain: .26, fire: 0,   box: .46, drone: .34, choir: .10, heart: -1 },   /* 镜厅：冷、回声 */
+      5:  { rain: 0,   fire: 0,   box: .58, drone: .24, choir: .30, heart: -1 },   /* 水晶：晶亮琶音 */
+      6:  { rain: .10, fire: .04, box: .52, drone: .26, choir: .08, heart: -1 },   /* 钟楼：硬拍子 */
+      7:  { rain: .18, fire: 0,   box: .30, drone: .44, choir: .22, heart: -1 },   /* 盐井：水下闷响 */
+      8:  { rain: 0,   fire: .06, box: .66, drone: .06, choir: .12, heart: -1 },   /* 温室：甜、慢 */
+      9:  { rain: .12, fire: .30, box: .44, drone: .20, choir: .12, heart: -1 },   /* 地窖：暖闷 */
+      10: { rain: 0,   fire: .32, box: .36, drone: .52, choir: .30, heart: -1 }    /* 炉塔：重工业 */
+    };
+    Object.keys(G).forEach(function (k) {
+      const b = G[k];
+      ['hall', 'lab', 'peak', 'bintro', 'boss', 'after', 'end'].forEach(function (sf) {
+        const o = Object.assign({}, b);
+        if (sf === 'lab') { o.box = Math.max(.14, b.box * .55); o.drone = b.drone * .6; }
+        if (sf === 'peak') { o.box = b.box * 1.2; o.drone = Math.min(1, b.drone + .25); o.choir = Math.min(1, b.choir + .25); o.heart = 0; }
+        if (sf === 'bintro') { o.drone = Math.min(1, b.drone + .3); o.choir = Math.min(1, b.choir + .2); o.heart = 0; }
+        if (sf === 'boss') { o.drone = Math.min(1, b.drone + .36); o.choir = Math.min(1, b.choir + .34); o.heart = 1; o.fire = Math.max(b.fire, .1); }
+        if (sf === 'after') { o.drone = b.drone * .35; o.choir = 0; o.heart = -1; }
+        if (sf === 'end') { o.rain = Math.max(0, b.rain - .1); o.box = Math.min(.7, b.box + .1); o.drone = 0; o.choir = 0; o.heart = -1; }
+        MOODS['x' + k + sf] = o;
+      });
+    });
+  })();
 
   function now() { return ctx ? ctx.currentTime : 0; }
   function ensure() {
@@ -127,7 +168,8 @@
     if (!ctx || !layers || !layers.rainGain || !layers.drone || !layers.choir || !layers.box || !layers.heart) return;
     const base = MOODS[mood] || MOODS.title;
     const tens = Math.max(0, Math.min(5, tension));
-    const drone = Math.min(1, base.drone + (mood === 'boss' ? 0.12 + bossPhase * .07 : tens * .055));
+    const bossish = mood === 'boss' || mood === 'c2boss' || /^x\d+boss$/.test(mood);
+    const drone = Math.min(1, base.drone + (bossish ? 0.12 + bossPhase * .07 : tens * .055));
     const choir = Math.min(1, base.choir + Math.max(0, tens - 1) * .1);
     const heart = (base.heart === 1 || tens >= 3) ? .9 : 0;
     const box = base.box * (mood === 'hook' ? 1 : 1);
@@ -160,23 +202,61 @@
     if (!ctx) return;
     const t = now(), ahead = t + .16;
     const base = MOODS[mood] || MOODS.title;
+    const gmx = /^x(\d+)/.exec(mood); const gch = gmx ? Number(gmx[1]) : 0;
+    const gDet = { 3: [44, -36, 26, 0], 4: [10, -12], 5: [6], 6: [0], 7: [-20], 8: [4], 9: [-8], 10: [12] }[gch] || null;
+    const gBeat = { 3: .86, 4: .9, 5: .8, 6: .78, 7: .84, 8: .98, 9: .92, 10: .8 }[gch] || 1;
     let boxGainTarget = 0;
     if (layers.targets) boxGainTarget = layers.targets.box;
     /* 八音盒 */
     if (boxGainTarget > .01) {
       if (nextBox < t - 1.5) nextBox = t + .05;
       let guard = 0;
+      const f3m = mood.indexOf('f3') === 0;
+      const f3Ending = f3m && (mood === 'f3dawn' || mood === 'f3stove' || mood === 'f3staff');
+      const f3Boss = f3m && (mood === 'f3boss' || mood === 'f3bossintro' || mood === 'f3peak');
       while (nextBox < ahead && guard++ < 8) {
-        const n = MELODY[boxStep % MELODY.length];
+        const si = boxStep % MELODY.length;
+        let n = MELODY[si];
         let det = 0;
         const tense = Math.max(tension, mood === 'hook' ? 2 : 0, mood === 'boss' ? 3 : 0);
-        if (tense >= 2 && n != null) {
+        /* 《熄炉谣》终局变奏：把第七小节漏掉的那一拍补上，再添一条低三度的和声 */
+        if (f3Ending) {
+          if (n == null && si === 19) n = 72;
+          if (n == null && si === 35) n = 69;
+        }
+        if (!f3Ending && tense >= 2 && n != null) {
           if (boxStep % 11 === 6) det = 34;
           if (tense >= 3 && boxStep % 7 === 3) det = -26;
           if (mood === 'hook' && (boxStep === 4 || boxStep === 13)) det = 45;
         }
-        if (n != null) boxNote(n - (tense >= 4 && boxStep % 9 === 0 ? 12 : 0), nextBox, BEAT * .82, det, mood === 'title' ? 1.05 : .95);
-        nextBox += BEAT * (mood === 'hook' ? 1.12 : 1);
+        if (f3Boss && n != null) { det = si % 5 === 2 ? -38 : 6; }
+        if (gch && n != null) {
+          det = gDet[boxStep % gDet.length];
+          if (gch === 3 && (si === 13 || si % 17 === 5)) { nextBox += BEAT * gBeat * .9; boxStep++; continue; }
+        }
+        if (n != null) {
+          let nn = n;
+          if (f3Boss) nn = n - 12;
+          else if (gch === 7) nn = n - 12;
+          else if (gch === 10) nn = si % 2 ? n - 5 : n;
+          else if (tense >= 4 && !f3Ending && boxStep % 9 === 0) nn = n - 12;
+          const gGain = gch === 9 ? .74 : gch === 3 ? .82 : 1;
+          boxNote(nn, nextBox, BEAT * (f3Ending ? 1.05 : .82), det, (mood === 'title' ? 1.05 : f3Ending ? 1.0 : .95) * gGain);
+          /* 各章专属音色层：回声 / 晶片琶音 / 钟摆泛音 / 井底低八度 / 温室三度 / 地窖小二度 / 炉塔五度 */
+          if (gch === 4) boxNote(nn - 12, nextBox + .24, BEAT * .7, 0, .32);
+          else if (gch === 5) { boxNote(nn + 7, nextBox + .1, BEAT * .5, 0, .36); boxNote(nn + 12, nextBox + .2, BEAT * .45, 0, .3); }
+          else if (gch === 6 && si % 3 === 0) boxNote(nn + 12, nextBox, BEAT * .3, -18, .3);
+          else if (gch === 7 && si % 4 === 0) boxNote(nn - 12, nextBox + .04, BEAT * 1.5, -6, .5);
+          else if (gch === 8) boxNote(nn + 4, nextBox + .03, BEAT * .9, 0, .3);
+          else if (gch === 9 && si % 6 === 0) boxNote(nn - 1, nextBox + .02, BEAT * .8, -10, .26);
+          else if (gch === 10 && si % 2 === 0) boxNote(nn + 7, nextBox, BEAT * .4, -24, .38);
+          if (f3Ending) {
+            boxNote(nn - 3, nextBox + .02, BEAT * 1.1, -4, .46);
+            if (si % 6 === 0) boxNote(nn + 12, nextBox + .05, BEAT * 1.4, 0, .3);
+          }
+          if (f3Boss && si % 4 === 2) boxNote(nn - 6, nextBox, BEAT * .7, -12, .58);
+        }
+        nextBox += BEAT * (mood === 'hook' ? 1.12 : f3Ending ? 1.16 : f3Boss ? .86 : 1) * (gch ? gBeat : 1);
         boxStep++;
       }
     } else {
@@ -186,7 +266,8 @@
     let hT = (layers.targets && layers.targets.heart) || 0;
     if (hT > .02) {
       if (nextHeart < t - 1) nextHeart = t + .25;
-      const interval = mood === 'boss' ? (0.86 - Math.min(3, Math.max(0, parseInt(bossPhase, 10))) * .1 - (tension >= 4 ? .08 : 0)) : (tension >= 4 ? .55 : .82);
+      const isB = mood === 'boss' || /boss$/.test(mood);
+      const interval = isB ? (0.86 - Math.min(3, Math.max(0, parseInt(bossPhase, 10))) * .1 - (tension >= 4 ? .08 : 0)) : (tension >= 4 ? .55 : .82);
       let guard2 = 0;
       while (nextHeart < ahead && guard2++ < 6) { thump(nextHeart, .95); thump(nextHeart + .19, .62); nextHeart += interval; }
     } else nextHeart = Math.max(nextHeart, t + .2);
@@ -366,6 +447,29 @@
       case 'steam': noise(t, .95, 'highpass', 5200, 1800, .16, .9); noise(t + .05, .7, 'bandpass', 2400, 900, .08, 1.6); tone(t, 'sine', 120, 60, .5, .14); break;
       case 'gush': noise(t, .8, 'bandpass', 700, 1900, .15, 1.8); tone(t, 'sine', 180, 90, .3, .08); break;
       case 'rumble': tone(t, 'sine', 46, 28, 1.4, .3); noise(t, 1.3, 'lowpass', 220, 70, .2); break;
+      /* ── 终章 ── */
+      case 'coal':
+        /* CO 抢氧：一串闷响往下压，铁锈壳“咔”地落下来 */
+        noise(t, .55, 'lowpass', 820, 150, .2); tone(t, 'sine', 168, 62, .55, .24);
+        [392, 330, 262].forEach(function (f, i) { tone(t + .06 + i * .08, 'triangle', f, f * .6, .34, .06); });
+        noise(t + .28, .5, 'bandpass', 2600, 1200, .07, 2.4);
+        break;
+      case 'sand':
+        /* 湿沙盖下去：火被闷住，只剩一口气 */
+        noise(t, .95, 'bandpass', 1100, 260, .17, 1.1); noise(t + .1, .8, 'lowpass', 420, 120, .16);
+        tone(t, 'sine', 104, 44, .7, .22); tone(t + .3, 'sine', 320, 180, .3, .04);
+        break;
+      case 'blue':
+        /* 供足氧气：蓝焰“呼”地窜起来 */
+        noise(t, .45, 'highpass', 2400, 6200, .11, .8);
+        tone(t, 'sawtooth', 180, 360, .32, .05); tone(t, 'sine', 84, 40, .5, .32);
+        [74, 78, 81, 86, 90].forEach(function (n, i) { boxNote(n + 12, t + i * .07, .6, 0, 1.15); });
+        noise(t + .2, .6, 'bandpass', 3200, 1600, .06, 1.6);
+        break;
+      case 'glow': [62, 66, 69, 74, 78, 81].forEach(function (n, i) { boxNote(n, t + i * .12, .9, 0, .9); }); noise(t, 1.6, 'highpass', 4200, 5200, .03); break;
+      case 'ember':
+        noise(t, .28, 'bandpass', 1900, 900, .08, 2.2); tone(t, 'sine', 240, 120, .18, .06); tone(t + .1, 'sine', 150, 80, .2, .05);
+        break;
       default: tone(t, 'triangle', 440, 360, .08, .05);
     }
     return true;

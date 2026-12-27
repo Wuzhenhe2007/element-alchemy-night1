@@ -1,5 +1,5 @@
-/* 元素炼金屋 · 三段守夜（序章《烧杯里的火》 / 第一章《生锈的守门人》 / 第二章《哑掉的石灰窑》）—— 流程状态机、存档、章节路由与第一章解谜、Boss
-   序章场景见 ch-p0.js，第二章场景见 ch-c2.js / ch-c2-boss.js；本文件通过 H.core / H.scenes / H.guides 与它们衔接 */
+/* 元素炼金屋 · 十二夜完整版（序章 + 第一至十章 + 终章《第七页 · 最后一夜》）—— 流程状态机、存档、章节路由与第一章解谜、Boss
+   序章见 ch-p0.js，第二章见 ch-c2.js / ch-c2-boss.js，第三至十章见 eng-ch.js / eng-boss.js，终章见 ch-f3.js / ch-f3-boss.js / ch-fin.js；本文件通过 H.core / H.scenes / H.guides 与它们衔接 */
 (function () {
   const H = window.HORROR, D = H.data, A = H.art, audio = H.audio, U = H.ui;
   const $ = U.$, $$ = U.$$;
@@ -14,7 +14,7 @@
       v: 1,
       step: 'title',
       atTitle: true,
-      chapter: 0,            /* 当前所在章：0 序章 / 1 第一章 / 2 第二章 */
+      chapter: 0,            /* 当前所在章：0 序章 / 1..10 第一至十章 / 11 终章 */
       unlocked: [0],         /* 已解锁的章（可从标题重看 / 重走） */
       sub: {},
       flags: {},
@@ -48,28 +48,60 @@
     s.stats.t0 = Number(s.stats.t0) || Date.now();
     s.settings.vol = Math.max(0, Math.min(1, Number(s.settings.vol)));
     if (isNaN(s.settings.vol)) s.settings.vol = 0.7;
-    /* ── 章节字段与旧档（v1935 单章存档）迁移 ── */
-    const KNOWN = [0, 1, 2];
+    /* ── 章节字段与旧档迁移（v1935 单章档 / c3 三段档 / f3 草稿档 → 十二夜完整版） ── */
+    const KNOWN = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
     const oldStep = String(o.step || '');
-    const isNewStep = /^p0_/.test(oldStep) || /^c2_/.test(oldStep) || oldStep === 'ch1_card';
+    const xm = /^x(\d+)_/.exec(oldStep);
+    const isNewStep = /^p0_/.test(oldStep) || /^c2_/.test(oldStep) || /^f3_/.test(oldStep) || oldStep === 'ch1_card' || !!xm;
     if (KNOWN.indexOf(Number(o.chapter)) >= 0) s.chapter = Number(o.chapter);
-    else if (isNewStep) s.chapter = /^c2_/.test(oldStep) ? 2 : /^p0_/.test(oldStep) ? 0 : 1;
+    else if (xm) s.chapter = Number(xm[1]);
+    else if (/^f3_/.test(oldStep)) s.chapter = 11;
+    else if (/^c2_/.test(oldStep)) s.chapter = 2;
+    else if (/^p0_/.test(oldStep)) s.chapter = 0;
+    else if (o.flags && (o.flags.finalDone || (o.flags.chDone && Object.keys(o.flags.chDone).length))) {
+      const doneKs = Object.keys(o.flags.chDone || {}).map(Number).filter(function (k) { return k >= 3 && k <= 10; });
+      s.chapter = o.flags.finalDone ? 11 : (doneKs.length ? Math.min(10, Math.max.apply(null, doneKs)) : 3);
+    } else if (o.flags && (o.flags.c2Done || o.flags.c2Done === false)) s.chapter = 2;
     else if (o.flags && o.flags.ch1Done) s.chapter = 2;
     else if (o.flags && o.flags.p0Done) s.chapter = 1;
     else if (oldStep && oldStep !== 'title') s.chapter = 1;   /* 旧档里的 prologue/explore/.../done 都是第一章 */
     else s.chapter = 0;
+    if (!s.flags.chDone || typeof s.flags.chDone !== 'object') s.flags.chDone = {};
     let un = Array.isArray(o.unlocked) ? o.unlocked.map(Number).filter(function (k) { return KNOWN.indexOf(k) >= 0; }) : null;
     if (!un || !un.length) {
       un = [0];
       if (s.chapter >= 1 || (o.flags && o.flags.p0Done)) un.push(1);
-      if (oldStep === 'done' || /^c2_/.test(oldStep) || (o.flags && o.flags.ch1Done)) un.push(2);
+      if (oldStep === 'done' || /^c2_/.test(oldStep) || /^f3_/.test(oldStep) || (o.flags && (o.flags.ch1Done || o.flags.c2Done))) un.push(2);
+      if (/^f3_/.test(oldStep) || (o.flags && (o.flags.c2Done || o.flags.finalDone))) un.push(3);
     }
     if (un.indexOf(0) < 0) un.push(0);
+    /* c3 三段档：终章钩子走完只算「第二章通关」——确保第三章解锁，但绝不当成全部通关 */
+    if ((o.flags && o.flags.c2Done) || oldStep === 'c2_end') {
+      s.flags.c2Done = true;
+      if (un.indexOf(3) < 0) un.push(3);
+    }
+    /* 第三至十章：通关记录决定解锁；在玩的那一章也保证解锁 */
+    if (s.chapter >= 3 && s.chapter <= 10) { if (un.indexOf(s.chapter) < 0) un.push(s.chapter); }
+    Object.keys(s.flags.chDone).forEach(function (k) {
+      const n = Number(k);
+      if (n >= 3 && n <= 10 && s.flags.chDone[k]) { if (un.indexOf(n) < 0) un.push(n); if (n + 1 <= 11 && un.indexOf(n + 1) < 0) un.push(n + 1); }
+    });
+    /* f3 草稿档（未发布）：视作已经把第三至十章走完、直接进入终章草稿 */
+    if (/^f3_/.test(oldStep) || (o.flags && o.flags.finalDone)) {
+      [3, 4, 5, 6, 7, 8, 9, 10].forEach(function (k) { s.flags.chDone[k] = true; if (un.indexOf(k) < 0) un.push(k); });
+      if (un.indexOf(11) < 0) un.push(11);
+    }
     s.unlocked = un.filter(function (k, i) { return un.indexOf(k) === i; }).sort(function (a, b) { return a - b; });
-    /* 旧档里的 done=true 只代表第一章通关；新语义下 done 只属于第二章终章钩子之后 */
-    if (o.done && !(o.flags && o.flags.c2Done) && !/^c2_/.test(oldStep)) {
+    /* done 只属于「十二夜全部通关」（flags.finalDone）；其余旧档的 done=true 一律降级迁移 */
+    if (s.flags.finalDone) {
+      [3, 4, 5, 6, 7, 8, 9, 10].forEach(function (k) { s.flags.chDone[k] = true; });
+      s.done = true;
+      for (let k = 0; k <= 11; k++) if (s.unlocked.indexOf(k) < 0) s.unlocked.push(k);
+      s.unlocked.sort(function (a, b) { return a - b; });
+    } else {
       s.done = false;
-      s.flags.ch1Done = true;
+      /* 更早的 v1935 单章档：done=true 只代表第一章通关 */
+      if (o.done && !(o.flags && (o.flags.c2Done || o.flags.chDone && Object.keys(o.flags.chDone).length)) && !/^c2_/.test(oldStep) && !/^f3_/.test(oldStep) && !xm) s.flags.ch1Done = true;
     }
     return s;
   }
@@ -256,10 +288,10 @@
     const app = $('#app');
     $$('.guide-focus').forEach(function (x) { x.classList.remove('guide-focus'); });
     const c = S ? guideCandidate() : null;
-    if (S && (S.step === 'boss' || S.step === 'c2_boss') && c) {
+    if (S && (S.step === 'boss' || S.step === 'c2_boss' || S.step === 'c3_boss' || /^x\d+_boss$/.test(S.step)) && c) {
       const bb = $('#bossBottom');
       if (bb) app.style.setProperty('--boss-bottom-h', bb.offsetHeight + 'px');
-    } else if (S && S.step !== 'boss' && S.step !== 'c2_boss') {
+    } else if (S && S.step !== 'boss' && S.step !== 'c2_boss' && S.step !== 'c3_boss' && !/^x\d+_boss$/.test(S.step)) {
       app.style.removeProperty('--boss-bottom-h');
     }
     if (!c) {
@@ -303,6 +335,12 @@
       '<span class="b-txt"><b>' + name + '</b><em>' + f + '</em>' + (small ? '<small>' + small + '</small>' : '') + '</span></button>';
   }
   function stepLabel(step) {
+    const xm = /^x(\d+)_(card|intro|hall|l0|l1|l2|peak|bintro|boss|after|end|fin)$/.exec(step || '');
+    if (xm) {
+      const c = D.chapters[Number(xm[1])] || { night: '第 ' + xm[1] + ' 章', title: '' };
+      const sf = { card: '章节卡', intro: '场景', hall: '勘查', l0: '实验一', l1: '实验二', l2: '实验三', peak: '峰值', bintro: 'Boss 登场', boss: 'Boss', after: '余波', end: '结局', fin: '已通关' };
+      return c.night + ' · ' + c.title + (sf[xm[2]] === '章节卡' ? '' : ' · ' + sf[xm[2]]);
+    }
     return ({
       title: '序章 · 烧杯里的火', p0_intro: '序章 · 雨夜三足屋', p0_explore: '序章 · 冷炉与烧杯', p0_lab: '序章 · 烧杯里的火', p0_end: '序章 · 已完成',
       ch1_card: '第一章 · 生锈的守门人', prologue: '第一章 · 雨夜巷口', explore: '勘查 · 锈门铜锁', rule: '夜规 · 对号入座', hold: '屏息 · 近锁',
@@ -312,7 +350,11 @@
       c2_card: '第二章 · 哑掉的石灰窑', c2_intro: '第二章 · 白垩村', c2_village: '勘查 · 哑窑与井', c2_talk: '窑棚 · 守窑人',
       c2_well: '实验 · 井水与硬水', c2_powder: '实验 · 三罐白粉', c2_clog: '实验 · 窑道硬壳', c2_peak: '峰值 · 窑口张口',
       c2_bossintro: '窑母 · 出窑', c2_boss: 'Boss · 窑母', c2_after: '余波 · 半张第七页', c2_quiz: '回魂 · 三盏窑灯',
-      c2_ending: '结局 · 天亮', c2_hook: '终章 · 钩子', c2_end: '全三段 · 已通关'
+      c2_ending: '结局 · 天亮', c2_hook: '终章 · 钩子', c2_end: '第二章 · 已通关',
+      f3_card: '终章 · 第七页，最后一夜', f3_intro: '终章 · 地底石阶', f3_hall: '勘查 · 三足屋底下', f3_deduce: '推理 · 三条回路',
+      f3_fe: '实验 · 炉底锈水', f3_burn: '实验 · 火要三样', f3_cell: '实验 · 三足联动', f3_peak: '峰值 · 炉底的自己',
+      f3_bossintro: '三缺 · 地炉炉主', f3_boss: 'Boss · 三缺', f3_after: '余波 · 顾伯的火', f3_quiz: '终局三问 · 三盏灯',
+      f3_choice: '终章 · 第七页的选择', f3_exam: '终章 · 高考模拟卷', f3_map: '终章 · 知识地图', f3_ending: '结局 · 救小燧 / 烧页 / 隐藏', f3_staff: '终章 · 落幕', f3_end: '全十二夜 · 已通关'
     })[step] || '序章';
   }
   /* 每一步属于哪一章（进入即自动记录 S.chapter，HUD 与续玩都靠它） */
@@ -321,8 +363,13 @@
     ch1_card: 1, prologue: 1, explore: 1, rule: 1, hold: 1, lock: 1, safe1: 1, window: 1, safe2: 1,
     cu: 1, bossIntro: 1, boss: 1, bossEnd: 1, quiz: 1, ending: 1, done: 1,
     c2_card: 2, c2_intro: 2, c2_village: 2, c2_talk: 2, c2_well: 2, c2_powder: 2, c2_clog: 2, c2_peak: 2,
-    c2_bossintro: 2, c2_boss: 2, c2_after: 2, c2_quiz: 2, c2_ending: 2, c2_hook: 2, c2_end: 2
+    c2_bossintro: 2, c2_boss: 2, c2_after: 2, c2_quiz: 2, c2_ending: 2, c2_hook: 2, c2_end: 2,
+    f3_card: 11, f3_intro: 11, f3_hall: 11, f3_deduce: 11, f3_fe: 11, f3_burn: 11, f3_cell: 11, f3_peak: 11,
+    f3_bossintro: 11, f3_boss: 11, f3_after: 11, f3_quiz: 11, f3_choice: 11, f3_ending: 11, f3_staff: 11, f3_end: 11, f3_exam: 11, f3_map: 11
   };
+  [3, 4, 5, 6, 7, 8, 9, 10].forEach(function (ch) {
+    ['card', 'intro', 'hall', 'l0', 'l1', 'l2', 'peak', 'bintro', 'boss', 'after', 'end', 'fin'].forEach(function (k) { CH_STEPS['x' + ch + '_' + k] = ch; });
+  });
   function unlock(n) {
     if (!S) return;
     if (!Array.isArray(S.unlocked)) S.unlocked = [0];
@@ -343,7 +390,7 @@
   /* 从头 / 重看某一章：只重置这一章内部的进度，手记、线索、其他章的通关记录都保留 */
   function startChapter(n) {
     n = Number(n);
-    if ([0, 1, 2].indexOf(n) < 0) n = 0;
+    if ([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].indexOf(n) < 0) n = 0;
     if (!S) return;
     U.closeModal();
     unlock(n);
@@ -357,10 +404,19 @@
       ['gate', 'hold', 'lock', 'cu', 'win', 'boss', 'quiz', 'end'].forEach(function (k) { delete S.sub[k]; });
       delete S.flags.quizIntro;
       S.step = 'ch1_card';
-    } else {
+    } else if (n === 2) {
       delete S.sub.c2; delete S.sub.c2boss; delete S.sub.c2quiz; delete S.sub.c2end;
       delete S.flags.c2QuizIntro;
       S.step = 'c2_card';
+    } else if (n >= 3 && n <= 10) {
+      delete S.sub['x' + n]; delete S.sub['x' + n + 'boss']; delete S.sub['x' + n + 'end'];
+      delete S.flags['x' + n + 'Intro'];
+      S.step = 'x' + n + '_card';
+    } else {
+      delete S.sub.f3; delete S.sub.c3boss; delete S.sub.c3quiz; delete S.sub.c3end; delete S.sub.c3; delete S.sub.c3choice;
+      delete S.sub.c3exam; delete S.sub.c3fin;
+      delete S.flags.c3QuizIntro; delete S.flags.c3Intro; delete S.flags.c3ExamIntro;
+      S.step = 'f3_card';
     }
     save();
     enterStep(S.step);
@@ -401,35 +457,50 @@
     const contLabel = stepLabel(S.step === 'title' ? 'p0_intro' : S.step);
     const CH = D.chapters || [];
     const un = Array.isArray(S.unlocked) ? S.unlocked : [0];
-    const cleared = [!!(S.flags && S.flags.p0Done), !!((S.flags && S.flags.ch1Done) || S.step === 'done'), !!(S.done || (S.flags && S.flags.c2Done))];
+    const chDone = (S.flags && S.flags.chDone) || {};
+    const cleared = [!!(S.flags && S.flags.p0Done), !!((S.flags && S.flags.ch1Done) || S.step === 'done'), !!(S.flags && S.flags.c2Done)];
+    for (let k = 3; k <= 10; k++) cleared.push(!!chDone[k]);
+    cleared.push(!!(S.flags && S.flags.finalDone));
     const chState = function (i) {
       if (un.indexOf(i) < 0) return { on: false, tag: '未解锁', sub: '先过上一章' };
       if (cleared[i]) return { on: true, tag: '已通关', sub: '重看' };
       if (hasSave && S.chapter === i) return { on: true, tag: '进行中', sub: '接着走' };
       return { on: true, tag: '可进入', sub: '从头走' };
     };
-    const chapters = CH.map(function (c, i) {
+    const cardHtml = function (i) {
+      const c = CH[i]; if (!c) return '';
       const st = chState(i);
-      return '<button class="tchap' + (st.on ? '' : ' locked') + (hasSave && S.chapter === i ? ' cur' : '') + '" data-ch="' + i + '" type="button"' + (st.on ? '' : ' aria-disabled="true"') + '>' +
+      const isFin = i === 11;
+      return '<button class="tchap' + (isFin ? ' tchap-fin' : '') + (st.on ? '' : ' locked') + (hasSave && S.chapter === i ? ' cur' : '') + '" data-ch="' + i + '" type="button"' + (st.on ? '' : ' aria-disabled="true"') + '>' +
         '<i>' + c.night + '</i><b>《' + c.title + '》</b><em>' + st.tag + ' · ' + st.sub + '</em><small>' + c.en + '</small></button>';
+    };
+    const groups = [
+      { h: '', ids: [0] },
+      { h: '卷一 · 锈门、哑窑与酸雾', ids: [1, 2, 3, 4] },
+      { h: '卷二 · 镜、晶、钟与井', ids: [5, 6, 7, 8] },
+      { h: '卷三 · 花、香、塔与最后一夜', ids: [9, 10, 11] }
+    ];
+    const chapters = groups.map(function (g) {
+      return (g.h ? '<div class="tchap-h">' + g.h + '</div>' : '') + g.ids.map(cardHtml).join('');
     }).join('');
+    const doneCount = cleared.filter(Boolean).length;
     U.setScene('title',
       '<div class="scene scene-title">' +
         '<div class="scene-art"><div class="title-art">' + A.gate({ title: true, eye: 'closed' }) + '</div></div>' +
         '<div class="title-shade"></div>' +
         '<div class="title-content">' +
-          '<div class="title-top">熄炉巷守夜手记 <span>序章 → 第二章 · 三段连玩</span></div>' +
-          '<div class="title-night">序章 · 第一章 · 第二章</div>' +
+          '<div class="title-top">熄炉巷守夜手记 <span>序章 → 终章 · 十二夜连玩</span></div>' +
+          '<div class="title-night">十二夜 · 从一杯蓝焰走到第七页</div>' +
           '<h1 class="title-cn">元素炼金屋</h1>' +
           '<div class="title-chaps" id="titleChaps">' + chapters + '</div>' +
-          '<div class="title-sub">ELEMENTAL ALKEMY HOUSE · PROLOGUE / CHAPTER ONE / CHAPTER TWO</div>' +
-          '<div class="title-tag">三足屋的火，连着白垩村的窑</div>' +
+          '<div class="title-sub">ELEMENTAL ALKEMY HOUSE · 12 NIGHTS · PROLOGUE / CHAPTERS 1–10 / FINALE</div>' +
+          '<div class="title-tag">三足屋的火，连着白垩村的窑；第七页上，还空着你的名字</div>' +
           '<div class="title-actions">' +
-            '<button class="btn primary" id="btnNew" type="button">' + U.icon('flame') + ' 第一次敲三足屋的门 <small>从序章开始 · 约 65 分钟</small></button>' +
+            '<button class="btn primary" id="btnNew" type="button">' + U.icon('flame') + ' 第一次敲三足屋的门 <small>从序章开始 · 约 4–5 小时</small></button>' +
             (hasSave ? '<button class="btn ghost" id="btnContinue" type="button">' + U.icon('rewind') + ' 续夜 · 接着走 <small>' + contLabel + '</small></button>' : '') +
           '</div>' +
           '<div class="title-notes">' +
-            '<span>中式民俗化学恐怖</span><span>氧气 · 铁铜 · 钙与碳酸盐 · 硬水</span><span>手记会自动记下方程式</span>' +
+            '<span>中式民俗化学恐怖 · 十二夜完整版（' + doneCount + ' / 12 已通关）</span><span>氯硫氮 · 电化学 · 结构 · 反应原理 · 水溶液 · 有机 · 化工 · 高考模拟</span><span>手记会自动记下方程式</span>' +
             '<label><input type="checkbox" id="optFlash"' + (S.settings.flash ? ' checked' : '') + '> 闪烁与惊吓提示</label>' +
           '</div>' +
         '</div>' +
@@ -457,7 +528,7 @@
       if (hasSave) {
         U.modal({
           title: '重新从序章开始？',
-          text: '当前的手记、线索和三章进度会被清空，从序章《烧杯里的火》重新走一遍。',
+          text: '当前的手记、线索和十二夜进度会被清空，从序章《烧杯里的火》重新走一遍。',
           ok: '从头开始', cancel: '再想想', danger: true,
           onOk: startFresh
         });
@@ -590,7 +661,7 @@
         '<div class="gate-bg"><div class="gate-frame">' + A.gate({ eye: 'peek' }) + '<div class="gate-shade"></div></div><div class="rules-dim"></div></div>' +
         '<div class="rules-sheet">' +
           '<div class="sheet-head">' +
-            '<div><div class="sheet-kicker">夜规 · 对号入座</div><h2 class="sheet-title">四条夜规，四段经历</h2>' +
+            '<div><div class="sheet-kicker">夜规 · 对号入座</div><h2 class="sheet-title">四条夜规，四段亲眼所见</h2>' +
             '<div class="sheet-sub">把木牌上抄来的规矩，和刚才亲眼看见的异象配成对：先点左边一条规矩，再点右边一段经历。</div></div>' +
             '<div class="sheet-tools">' +
               '<div class="sheet-count" id="ruleCount"></div>' +
@@ -1794,7 +1865,7 @@
       if (S.step === 'title') return;
       U.modal({
         title: '从头重新开始？',
-        text: '当前的手记、线索和三章进度都会被清空，从序章《烧杯里的火》重新走一遍。',
+        text: '当前的手记、线索和十二夜进度都会被清空，从序章《烧杯里的火》重新走一遍。',
         ok: '从头开始', cancel: '再想想', danger: true, onOk: startFresh
       });
     });
@@ -1826,14 +1897,14 @@
     } else if (loaded.step === 'title' || loaded.atTitle) {
       S = loaded; renderTitle();
     } else {
-      /* 新档 step 为 p0_* / c2_* / ch1_card / done（第一章通关卡）等，均由 enterStep 分发；
-         旧版 v1935 的 done 存档已由 normalize 迁移为「第一章通关 + 解锁第二章」 */
+      /* 新档 step 为 p0_* / c2_* / f3_* / ch1_card / done（第一章通关卡）等，均由 enterStep 分发；
+         旧版 v1935 的 done 存档迁移为「第一章通关 + 解锁第二章」；c3 三段档迁移为「第二章通关 + 解锁第三章」；终章草稿档迁移为「第三至十章记通关 + 进入终章《第七页 · 最后一夜》」 */
       S = loaded; enterStep(S.step);
     }
     U.syncHud();
   }
 
-  /* 供序章 / 第二章场景模块调用的内核接口（ch-p0.js / ch-c2.js / ch-c2-boss.js） */
+  /* 供序章 / 第二章 / 终章场景模块调用的内核接口（ch-p0.js / ch-c2.js / ch-c2-boss.js / ch-f3.js / ch-f3-boss.js） */
   H.core = {
     state: function () { return S; },
     save: save,

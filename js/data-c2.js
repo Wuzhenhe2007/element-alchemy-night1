@@ -4,7 +4,7 @@
   const H = window.HORROR = window.HORROR || {};
   const D = H.data = H.data || {};
 
-  /* ───────── 三段章节元数据 ───────── */
+  /* ───────── 前三章与卷册章节元数据（序章、第一章、第二章；第三至十章与终章见 data-g0 / data-f3） ───────── */
   D.chapters = [
     { id: 0, key: 'p0', night: '序章', title: '烧杯里的火', en: 'PROLOGUE · FIRE IN THE BEAKER', minutes: '约 10 分钟' },
     { id: 1, key: 'c1', night: '第一章', title: '生锈的守门人', en: 'CHAPTER ONE · THE RUSTED GATEKEEPER', minutes: '约 25 分钟' },
@@ -588,8 +588,9 @@
     endCard: {
       kicker: '第二章 · 已通关', title: '哑掉的石灰窑',
       tag: '「三足屋，还缺一只脚。」',
-      next: '终章 · 钩子',
-      nextText: '三根香炉脚，第七页只有半张。顾伯把另一半塞回了哪里？三足屋的地底下，还有一页没写完的名字。',
+      next: '第三章《酸雾高地》',
+      nextText: '白垩村北坡的酸雾一夜之间漫上来，井台边的纸条被人改写了。你手里那本手记，正被人一页一页往回翻——下一夜，雾里的字会自己长出来。',
+      btnNext: '前往第三章《酸雾高地》 →',
       btnTitle: '回标题 · 章节选择', btnReplay: '重走第二章'
     },
 

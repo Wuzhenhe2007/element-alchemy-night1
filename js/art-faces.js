@@ -624,6 +624,173 @@
     return wrap(s, 'maw');
   };
 
+  /* ───────── 终章 1. 另一个林昭：脸是姓名木片拼的，额上钉着自己的名字 ───────── */
+  A.face.namesake = function () {
+    const p = P(), r = rng(4511);
+    const CH = '林昭周陈李王赵孙吴徐郑冯褚卫蒋沈韩杨朱秦许何吕';
+    let s = '<defs>' + commonDefs(p) +
+      '<radialGradient id="' + p + 'bg" cx="50%" cy="42%" r="76%"><stop offset="0" stop-color="#3a2410"/><stop offset=".46" stop-color="#160e1e"/><stop offset="1" stop-color="#020104"/></radialGradient>' +
+      '<linearGradient id="' + p + 'wood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a2a1e"/><stop offset=".5" stop-color="#1c120c"/><stop offset="1" stop-color="#0c0705"/></linearGradient>' +
+      '<linearGradient id="' + p + 'skin" x1="0.2" y1="0" x2="0.8" y2="1"><stop offset="0" stop-color="#e8d6bc"/><stop offset=".45" stop-color="#c2a888"/><stop offset=".8" stop-color="#7a5e46"/><stop offset="1" stop-color="#3a281e"/></linearGradient>' +
+      '<radialGradient id="' + p + 'eye" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff6d8"/><stop offset=".36" stop-color="#ffb03a"/><stop offset="1" stop-color="#c8452a" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="' + p + 'halo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffb03a" stop-opacity=".3"/><stop offset=".6" stop-color="#8a3410" stop-opacity=".14"/><stop offset="1" stop-color="#8a3410" stop-opacity="0"/></radialGradient>' +
+      '</defs>';
+    s += '<rect width="1600" height="1000" fill="url(#' + p + 'bg)"/>';
+    s += '<ellipse cx="800" cy="480" rx="640" ry="520" fill="url(#' + p + 'halo)"/>';
+    /* 四周飘着的木片：别人的名字 */
+    for (let i = 0; i < 26; i++) {
+      const ang = r() * Math.PI * 2, rad = 470 + r() * 260;
+      const x = 800 + Math.cos(ang) * rad * 1.5, y = 480 + Math.sin(ang) * rad * 0.86;
+      s += '<g opacity="' + (0.35 + r() * 0.45).toFixed(2) + '" transform="translate(' + x.toFixed(0) + ' ' + y.toFixed(0) + ') rotate(' + (r() * 90 - 45).toFixed(0) + ')"><rect x="-24" y="-54" width="48" height="108" rx="2" fill="' + (r() < 0.3 ? '#3a140a' : '#1a120c') + '" stroke="#3a2a1e" stroke-width="2"/><text x="0" y="14" text-anchor="middle" font-family="KaiTi,STKaiti,STSong,serif" font-size="40" font-weight="700" fill="' + (r() < 0.3 ? '#ff8a4a' : '#8a3d28') + '">' + CH[Math.floor(r() * CH.length)] + '</text></g>';
+    }
+    /* 头与长发：木片堆叠的边缘 */
+    s += '<path d="M800 44 C560 44 444 226 436 486 C428 686 478 856 540 1000 L1060 1000 C1122 856 1172 686 1164 486 C1156 226 1040 44 800 44Z" fill="#0a0608"/>';
+    s += '<path d="M470 300 l-70 90 l84 30 l-60 110 l76 20 M1130 300 l70 90 l-84 30 l60 110 l-76 20 M500 760 l-56 84 l70 20 M1100 760 l56 84 l-70 20" fill="none" stroke="#2a1a12" stroke-width="10" stroke-linejoin="round" opacity=".8"/>';
+    /* 脖子与肩 */
+    s += '<path d="M680 800 L660 1000 L940 1000 L920 800Z" fill="#3a281e"/><path d="M610 910 Q800 950 990 910 L1040 1000 L560 1000Z" fill="#0c0808"/>';
+    /* 脸：像林昭，但是木片拼的 */
+    s += '<path d="M800 130 C646 130 568 280 562 470 C556 646 632 796 800 856 C968 796 1044 646 1038 470 C1032 280 954 130 800 130Z" fill="url(#' + p + 'skin)"/>';
+    /* 木片接缝：横横竖竖把脸切成块 */
+    s += '<g fill="none" stroke="#1c100a" stroke-width="7" opacity=".85" stroke-linecap="round">' +
+      '<path d="M580 330 Q800 300 1020 330"/><path d="M566 470 Q800 448 1034 470"/><path d="M572 612 Q800 640 1028 612"/><path d="M620 742 Q800 790 980 742"/>' +
+      '<path d="M700 140 Q676 480 716 846"/><path d="M900 140 Q924 480 884 846"/><path d="M800 132 V856"/></g>';
+    /* 接缝里透出的金光 */
+    s += '<g fill="none" stroke="#ffb03a" stroke-width="2.6" opacity=".55" filter="url(#' + p + 'b4)">' +
+      '<path d="M580 330 Q800 300 1020 330"/><path d="M566 470 Q800 448 1034 470"/><path d="M572 612 Q800 640 1028 612"/><path d="M800 132 V856"/></g>';
+    /* 眼窝：两团炉火，瞳孔是竖的 */
+    s += '<ellipse cx="672" cy="456" rx="94" ry="58" fill="#0c0606"/><ellipse cx="928" cy="456" rx="94" ry="58" fill="#0c0606"/>';
+    s += '<ellipse cx="672" cy="456" rx="76" ry="44" fill="url(#' + p + 'eye)"/><ellipse cx="928" cy="456" rx="76" ry="44" fill="url(#' + p + 'eye)"/>';
+    s += '<ellipse cx="672" cy="456" rx="16" ry="36" fill="#160806"/><ellipse cx="928" cy="456" rx="16" ry="36" fill="#160806"/>';
+    s += '<ellipse cx="672" cy="456" rx="7" ry="24" fill="#fff6d8"/><ellipse cx="928" cy="456" rx="7" ry="24" fill="#fff6d8"/>';
+    /* 鼻与嘴：嘴是一道横裂，里面挤着木片 */
+    s += '<path d="M774 590 q26 -22 52 0 q4 34 -26 44 q-30 -10 -26 -44Z" fill="#2a1a12"/>';
+    s += '<path d="M672 706 Q800 668 928 706 Q892 792 800 806 Q708 792 672 706Z" fill="#080404"/>';
+    s += '<g fill="#2a1c14" stroke="#120a08" stroke-width="2"><rect x="712" y="704" width="34" height="58" rx="2" transform="rotate(-8 729 733)"/><rect x="754" y="694" width="36" height="64" rx="2" transform="rotate(4 772 726)"/><rect x="798" y="692" width="36" height="66" rx="2" transform="rotate(-3 816 725)"/><rect x="842" y="696" width="34" height="62" rx="2" transform="rotate(7 859 727)"/><rect x="884" y="706" width="32" height="54" rx="2" transform="rotate(12 900 733)"/></g>';
+    s += '<text x="772" y="736" text-anchor="middle" font-family="KaiTi,STKaiti,STSong,serif" font-size="30" font-weight="700" fill="#ff8a4a">昭</text><text x="816" y="740" text-anchor="middle" font-family="KaiTi,STKaiti,STSong,serif" font-size="30" font-weight="700" fill="#ff8a4a">林</text>';
+    /* 额上钉着的那一片：林昭 */
+    s += '<g transform="translate(800 256) rotate(-6)">';
+    s += '<rect x="-58" y="-104" width="116" height="208" rx="4" fill="url(#' + p + 'wood)" stroke="#6a4a2a" stroke-width="5"/>';
+    s += '<rect x="-48" y="-94" width="96" height="188" rx="2" fill="none" stroke="#ffb03a" stroke-width="2" opacity=".55"/>';
+    s += '<text x="0" y="-8" text-anchor="middle" font-family="KaiTi,STKaiti,STSong,serif" font-size="88" font-weight="700" fill="#ffd9a0">林</text>';
+    s += '<text x="0" y="84" text-anchor="middle" font-family="KaiTi,STKaiti,STSong,serif" font-size="88" font-weight="700" fill="#ffd9a0">昭</text>';
+    s += '<circle cx="0" cy="-104" r="9" fill="#2a1a0a"/><circle cx="0" cy="-104" r="4" fill="#e8d2a0"/>';
+    s += '</g>';
+    s += '<ellipse cx="800" cy="256" rx="150" ry="160" fill="url(#' + p + 'eye)" opacity=".28"/>';
+    s += '<g opacity=".6">' + speckles(4512, 60, '#ffd58a', 380, 80, 1220, 940, 3) + '</g>';
+    s += vignette(p);
+    return wrap(s, 'namesake');
+  };
+
+  /* ───────── 终章 2. 倒悬灶膛：三只铜脚张着三口，一口吞掉整个画面 ───────── */
+  A.face.furnace = function () {
+    const p = P(), r = rng(4521);
+    let s = '<defs>' + commonDefs(p) +
+      '<radialGradient id="' + p + 'bg" cx="50%" cy="46%" r="76%"><stop offset="0" stop-color="#341408"/><stop offset=".5" stop-color="#120a18"/><stop offset="1" stop-color="#020104"/></radialGradient>' +
+      '<radialGradient id="' + p + 'maw" cx="50%" cy="50%" r="54%"><stop offset="0" stop-color="#080303"/><stop offset=".46" stop-color="#3a1206"/><stop offset=".8" stop-color="#d8641e"/><stop offset="1" stop-color="#ffb84a" stop-opacity="0"/></radialGradient>' +
+      '<linearGradient id="' + p + 'bronze" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9a25a"/><stop offset=".4" stop-color="#8a6a34"/><stop offset=".75" stop-color="#4a3418"/><stop offset="1" stop-color="#221406"/></linearGradient>' +
+      '<linearGradient id="' + p + 'iron" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6a7078"/><stop offset=".45" stop-color="#2f3438"/><stop offset="1" stop-color="#0e1012"/></linearGradient>' +
+      '<radialGradient id="' + p + 'eye" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff6d8"/><stop offset=".36" stop-color="#ffb03a"/><stop offset="1" stop-color="#c8452a" stop-opacity="0"/></radialGradient>' +
+      '</defs>';
+    s += '<rect width="1600" height="1000" fill="url(#' + p + 'bg)"/>';
+    s += '<ellipse cx="800" cy="500" rx="760" ry="520" fill="#7a2a10" opacity=".26" filter="url(#' + p + 'b20)"/>';
+    /* 吊链与倒悬的灶体，像一张从上压下来的额头 */
+    s += '<g fill="none" stroke="#2b2018" stroke-width="14" stroke-dasharray="22 12" opacity=".9"><path d="M330 0 V260"/><path d="M1270 0 V260"/><path d="M560 0 V110"/><path d="M1040 0 V110"/></g>';
+    s += '<path d="M360 -40 C 380 150 500 268 660 318 L940 318 C 1100 268 1220 150 1240 -40Z" fill="#180e12" stroke="#3e2814" stroke-width="12"/>';
+    s += '<path d="M430 60 Q800 190 1170 60" fill="none" stroke="#6a4a22" stroke-width="18" opacity=".8"/>';
+    /* 巨大的倒悬灶口：像一张往下的嘴 */
+    s += '<ellipse cx="800" cy="322" rx="360" ry="120" fill="#070303" stroke="#6a4a20" stroke-width="16"/>';
+    s += '<ellipse cx="800" cy="326" rx="320" ry="98" fill="url(#' + p + 'maw)"/>';
+    /* 灶口一圈倒垂的“牙”：像钟乳的铜齿 */
+    for (let i = 0; i < 15; i++) {
+      const x = 500 + i * 43, len = 54 + Math.abs(Math.sin(i * 1.1)) * 50 + r() * 20;
+      s += '<path d="M' + x + ' 350 l18 ' + len.toFixed(0) + ' l-38 0Z" fill="#b8924e" opacity="' + (0.55 + r() * 0.35).toFixed(2) + '"/>';
+    }
+    s += '<ellipse cx="800" cy="420" rx="300" ry="140" fill="#ff9a3a" opacity=".2" filter="url(#' + p + 'b20)"/>';
+    /* 背景暗脸：一张由砖缝和烟灰凝成的脸 */
+    s += '<path d="M800 400 C560 400 430 560 420 760 C412 900 520 1000 800 1000 C1080 1000 1188 900 1180 760 C1170 560 1040 400 800 400Z" fill="#120a0c" opacity=".92"/>';
+    s += cracks(4522, 800, 720, 9, 260, '#3a1c10', 8);
+    /* 两只眼：两只横着的铜脚，口朝前张开，里面是火 */
+    function footEye(cx, cy, sc, rot, fill) {
+      let g = '<g transform="translate(' + cx + ' ' + cy + ') rotate(' + rot + ') scale(' + sc + ')">';
+      g += '<path d="M-36 -158 L36 -158 L46 -46 Q86 -4 76 40 Q0 72 -76 40 Q-86 -4 -46 -46Z" fill="' + fill + '" stroke="#0e0804" stroke-width="6"/>';
+      g += '<path d="M-26 -130 Q-32 -40 -38 4 Q0 22 38 4 Q32 -40 26 -130Z" fill="#070303"/>';
+      g += '<ellipse cx="0" cy="-36" rx="22" ry="52" fill="url(#' + p + 'eye)"/>';
+      g += '<ellipse cx="0" cy="-36" rx="7" ry="30" fill="#160806"/><ellipse cx="0" cy="-30" rx="4" ry="18" fill="#fff6d8"/>';
+      for (let i = 0; i < 4; i++) { const yy = -108 + i * 26; g += '<path d="M-24 ' + yy + ' l22 10 l-22 10Z" fill="#d8b26a" opacity=".85"/><path d="M24 ' + yy + ' l-22 10 l22 10Z" fill="#b8924e" opacity=".75"/>'; }
+      g += '</g>';
+      return g;
+    }
+    s += footEye(628, 660, 1.5, 78, 'url(#' + p + 'bronze)');
+    s += footEye(972, 660, 1.5, -78, 'url(#' + p + 'iron)');
+    ///* 嘴：第三只铜脚，脚背的裂口张到最大，正对画面 */
+    s += '<g transform="translate(800 900)">';
+    s += '<ellipse cx="0" cy="30" rx="330" ry="60" fill="#000" opacity=".6"/>';
+    s += '<path d="M-250 0 Q-210 -190 0 -236 Q210 -190 250 0 Q120 60 0 64 Q-120 60 -250 0Z" fill="url(#' + p + 'bronze)" stroke="#0e0804" stroke-width="10"/>';
+    s += '<path d="M-190 -10 Q-150 -170 0 -208 Q150 -170 190 -10 Q90 40 0 44 Q-90 40 -190 -10Z" fill="#060202"/>';
+    s += '<path d="M-176 -16 Q-132 -164 0 -196 Q132 -164 176 -16 Q84 30 0 34 Q-84 30 -176 -16Z" fill="url(#' + p + 'maw)"/>';
+    for (let i = 0; i < 9; i++) {
+      const x = -160 + i * 40;
+      s += '<path d="M' + x + ' -30 l20 46 l20 -46Z" fill="#e8cc90" opacity="' + (0.6 + r() * 0.3).toFixed(2) + '"/>';
+    }
+    for (let i = 0; i < 8; i++) {
+      const x = -140 + i * 40;
+      s += '<path d="M' + x + ' 16 l20 -34 l20 34Z" fill="#c9a25a" opacity=".7"/>';
+    }
+    s += '<ellipse cx="0" cy="-110" rx="180" ry="90" fill="#ffb03a" opacity=".3" filter="url(#' + p + 'b20)"/>';
+    s += '</g>';
+    /* 火星与灰 */
+    s += '<g opacity=".65">' + speckles(4523, 80, '#ffb85a', 200, 240, 1400, 960, 3.6) + '</g>';
+    s += vignette(p);
+    return wrap(s, 'furnace');
+  };
+
+  /* ───────── 终章 3. 炉底的自己：水面倒影里，你看见自己的眼睛在烧 ───────── */
+  A.face.self = function () {
+    const p = P(), r = rng(4531);
+    let s = '<defs>' + commonDefs(p) +
+      '<radialGradient id="' + p + 'bg" cx="50%" cy="46%" r="76%"><stop offset="0" stop-color="#3e2610"/><stop offset=".46" stop-color="#16101e"/><stop offset="1" stop-color="#020105"/></radialGradient>' +
+      '<radialGradient id="' + p + 'water" cx="50%" cy="46%" r="58%"><stop offset="0" stop-color="#ffe0a0" stop-opacity=".6"/><stop offset=".34" stop-color="#c8782a" stop-opacity=".38"/><stop offset=".72" stop-color="#3a1c14" stop-opacity=".4"/><stop offset="1" stop-color="#0a0610" stop-opacity="0"/></radialGradient>' +
+      '<linearGradient id="' + p + 'skin" x1="0.2" y1="0" x2="0.8" y2="1"><stop offset="0" stop-color="#f0dcc2"/><stop offset=".42" stop-color="#ceb494"/><stop offset=".8" stop-color="#86664c"/><stop offset="1" stop-color="#3e2a1e"/></linearGradient>' +
+      '<linearGradient id="' + p + 'hair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a1418"/><stop offset="1" stop-color="#050406"/></linearGradient>' +
+      '<radialGradient id="' + p + 'eye" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff8e0"/><stop offset=".34" stop-color="#ffb43a"/><stop offset="1" stop-color="#c8452a" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="' + p + 'bub" cx="40%" cy="35%" r="60%"><stop offset="0" stop-color="#fff3d0" stop-opacity=".7"/><stop offset="1" stop-color="#ffb03a" stop-opacity=".1"/></radialGradient>' +
+      '</defs>';
+    s += '<rect width="1600" height="1000" fill="url(#' + p + 'bg)"/>';
+    /* 水面：一圈圈波纹与倒悬的炉口倒影 */
+    s += '<ellipse cx="800" cy="520" rx="820" ry="520" fill="url(#' + p + 'water)"/>';
+    s += '<g fill="none" stroke="rgba(255,210,140,.28)" stroke-width="4"><ellipse cx="800" cy="520" rx="640" ry="400"/><ellipse cx="800" cy="520" rx="520" ry="320"/><ellipse cx="800" cy="520" rx="700" ry="450" stroke-opacity=".5"/></g>';
+    s += '<ellipse cx="800" cy="140" rx="300" ry="120" fill="#ff9a3a" opacity=".22" filter="url(#' + p + 'b20)"/>';
+    /* 漂在水里的头发，像水草散开 */
+    s += '<path d="M800 110 C580 110 470 280 460 520 C452 700 520 860 640 1000 L960 1000 C1080 860 1148 700 1140 520 C1130 280 1020 110 800 110Z" fill="url(#' + p + 'hair)"/>';
+    s += '<g fill="none" stroke="#221a20" stroke-width="12" opacity=".8"><path d="M470 360 C370 470 340 640 380 820"/><path d="M1130 360 C1230 470 1260 640 1220 820"/><path d="M500 700 C430 800 420 900 450 1000"/><path d="M1100 700 C1170 800 1180 900 1150 1000"/></g>';
+    /* 脸：林昭自己 */
+    s += '<path d="M800 180 C656 180 584 318 578 500 C572 660 644 796 800 852 C956 796 1028 660 1022 500 C1016 318 944 180 800 180Z" fill="url(#' + p + 'skin)"/>';
+    /* 倒影的晃动：几道水纹切过脸 */
+    s += '<g fill="none" stroke="rgba(255,220,160,.34)" stroke-width="6" stroke-linecap="round"><path d="M570 420 Q700 396 800 424 T1030 420"/><path d="M566 566 Q700 548 800 572 T1034 566"/><path d="M600 708 Q720 700 800 716 T1000 708"/></g>';
+    s += '<path d="M800 180 C930 194 1010 330 1022 500 C1028 660 956 796 800 852Z" fill="#0a0710" opacity=".22"/>';
+    /* 鬓发贴脸 */
+    s += '<g fill="none" stroke="#08060a" stroke-linecap="round"><path d="M600 250 C566 380 574 540 606 680" stroke-width="22"/><path d="M1000 250 C1034 380 1026 540 994 680" stroke-width="22"/><path d="M650 200 C630 290 634 360 650 420" stroke-width="10"/><path d="M950 200 C970 290 966 360 950 420" stroke-width="10"/></g>';
+    /* 眉、鼻 */
+    s += '<path d="M640 430 Q706 406 760 424 M840 424 Q894 406 960 430" fill="none" stroke="#2a1c16" stroke-width="10" stroke-linecap="round"/>';
+    s += '<path d="M778 560 q22 -18 44 0 q4 30 -22 40 q-26 -10 -22 -40Z" fill="#5a3c2a" opacity=".8"/>';
+    /* 眼：瞳孔里烧着火 */
+    s += '<ellipse cx="700" cy="486" rx="74" ry="44" fill="#f4ead8"/><ellipse cx="900" cy="486" rx="74" ry="44" fill="#f4ead8"/>';
+    s += '<ellipse cx="700" cy="486" rx="82" ry="54" fill="url(#' + p + 'eye)" opacity=".9"/><ellipse cx="900" cy="486" rx="82" ry="54" fill="url(#' + p + 'eye)" opacity=".9"/>';
+    s += '<ellipse cx="700" cy="486" rx="36" ry="36" fill="#2a1208"/><ellipse cx="900" cy="486" rx="36" ry="36" fill="#2a1208"/>';
+    s += '<path d="M700 458 Q712 486 700 514 Q688 486 700 458Z M900 458 Q912 486 900 514 Q888 486 900 458Z" fill="url(#' + p + 'eye)"/>';
+    s += '<ellipse cx="700" cy="486" rx="6" ry="20" fill="#fff8e0"/><ellipse cx="900" cy="486" rx="6" ry="20" fill="#fff8e0"/>';
+    s += '<ellipse cx="700" cy="486" rx="120" ry="80" fill="url(#' + p + 'eye)" opacity=".35"/><ellipse cx="900" cy="486" rx="120" ry="80" fill="url(#' + p + 'eye)" opacity=".35"/>';
+    s += '<path d="M626 474 Q700 424 774 474 M826 474 Q900 424 974 474" fill="none" stroke="#1c120e" stroke-width="9" stroke-linecap="round"/>';
+    /* 嘴：在水下微微张开，吐出一串气泡 */
+    s += '<path d="M730 700 Q800 672 870 700 Q838 756 800 760 Q762 756 730 700Z" fill="#160a08"/>';
+    s += '<g fill="url(#' + p + 'bub)" stroke="rgba(255,230,180,.5)" stroke-width="2"><circle cx="792" cy="640" r="16"/><circle cx="826" cy="590" r="11"/><circle cx="780" cy="556" r="8"/><circle cx="812" cy="520" r="6"/></g>';
+    /* 按在水面的一只手：你自己的手 */
+    s += '<g transform="translate(1210 760) rotate(-24)" opacity=".92"><path d="M0 0 C-40 -110 -30 -200 -10 -250 C0 -262 14 -256 14 -236 L14 -130 L24 -270 C28 -286 48 -284 48 -264 L44 -132 L62 -256 C68 -272 88 -268 86 -248 L74 -120 L96 -212 C102 -226 120 -220 116 -202 L92 -60 C84 -10 60 20 30 26Z" fill="url(#' + p + 'skin)" stroke="#2a1a12" stroke-width="5"/></g>';
+    s += '<g opacity=".55">' + speckles(4532, 70, '#ffd58a', 300, 120, 1300, 940, 3.2) + '</g>';
+    s += vignette(p);
+    return wrap(s, 'self');
+  };
+
   /* 取任意一张脸；未知名字退回守门人（旧 A.scare） */
   A.face.get = function (kind) {
     if (A.face[kind] && typeof A.face[kind] === 'function') return A.face[kind]();
