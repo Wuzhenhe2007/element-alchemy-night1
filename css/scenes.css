@@ -343,6 +343,7 @@
   .rules-sheet{position:relative; left:auto; top:auto; transform:none; width:100%; max-height:none; margin:calc(var(--hud-h)) 0 0; min-height:calc(100vh - var(--hud-h)); border-left:none; border-right:none; border-bottom:none; overflow:visible;}
   .rules-sheet{position:relative; left:auto; top:auto; transform:none; width:100%; max-height:none; margin:calc(var(--hud-h)) 0 0; min-height:calc(100dvh - var(--hud-h)); border-left:none; border-right:none; border-bottom:none; overflow:visible;}
   .sheet-head{padding:15px 15px 10px; flex-direction:column; align-items:flex-start; gap:4px;}
+  .sheet-tools{width:100%; justify-content:space-between;}
   .sheet-title{font-size:23px; line-height:1.35;}
   .sheet-sub{font-size:12.5px;}
   .rules-cols{grid-template-columns:1fr; gap:12px; padding:12px 14px 4px; overflow:visible; flex:none;}
@@ -738,4 +739,11 @@ button, .hs, .hschip, .btn, .hud-btn, .rcard, .bottle, .method, .win-opt, .quiz-
 /* 窄屏静音按钮保留独立外框，看起来可点 */
 @media (max-width: 380px){
   #btnMute{border:1px solid rgba(240,220,180,.2); background:rgba(6,10,12,.58); border-radius:2px; height:36px; min-width:36px;}
+}
+
+/* 横屏短屏标题：压暗底图，避免背景刻字与标题叠在一起 */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 950px){
+  .scene-title .title-shade{background:linear-gradient(90deg, rgba(2,5,7,.95) 0%, rgba(2,5,7,.84) 55%, rgba(2,5,7,.42) 100%), linear-gradient(0deg, rgba(2,4,5,.92) 0%, transparent 46%);}
+  .title-actions .btn{min-height:46px; padding:8px 18px; font-size:17px;}
+  .title-actions .btn small{display:inline;}
 }

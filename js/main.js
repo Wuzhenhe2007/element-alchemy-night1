@@ -313,7 +313,10 @@
           '<div class="sheet-head">' +
             '<div><div class="sheet-kicker">夜规 · 对号入座</div><h2 class="sheet-title">四条夜规，四段经历</h2>' +
             '<div class="sheet-sub">把木牌上抄来的规矩，和刚才亲眼看见的异象配成对：先点左边一条规矩，再点右边一段经历。</div></div>' +
-            '<div class="sheet-count" id="ruleCount"></div>' +
+            '<div class="sheet-tools">' +
+              '<div class="sheet-count" id="ruleCount"></div>' +
+              '<button class="btn small rule-back" id="ruleBack" type="button" aria-label="收起夜规，回到巷口">← 收起夜规</button>' +
+            '</div>' +
           '</div>' +
           '<div class="rules-cols">' +
             '<div class="rcol"><div class="rcol-h">夜规 · 抄本</div>' + ruleCards + '</div>' +
@@ -324,6 +327,7 @@
             '<div class="hint-box" id="ruleHintBox"></div>' +
             '<div class="sheet-actions">' +
               '<button class="btn small hint-btn" id="ruleHint" type="button">' + U.icon('hint') + ' 提示 <span id="ruleHintN">0/2</span></button>' +
+              '<button class="btn small rule-back" id="ruleBackFoot" type="button">← 先回巷口</button>' +
               '<button class="btn primary" id="ruleNext" type="button" disabled>' + U.icon('lock') + ' 看懂规矩了，去碰铜锁</button>' +
             '</div>' +
           '</div>' +
@@ -405,6 +409,17 @@
       audio.sfx('ui');
       S.sub = {}; S.step = 'hold'; save(); enterStep('hold');
     });
+    // 夜规是一张可以随时收起的对照页：回巷口补查线索，已配对的进度保留。
+    function leaveRule() {
+      if (!S || S.step !== 'rule') return;
+      audio.sfx('ui');
+      S.sub = {};
+      S.step = 'explore';
+      save();
+      enterStep('explore');
+    }
+    $('#ruleBack').addEventListener('click', leaveRule);
+    $('#ruleBackFoot').addEventListener('click', leaveRule);
     refreshCount();
     paintSel();
   }
@@ -1472,6 +1487,14 @@
   }
 
   function boot() {
+    // Esc 收起夜规（手记/弹窗等上层界面打开时，让 Esc 先关上层）。
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || !S || S.step !== 'rule') return;
+      if ($('#book').classList.contains('on') || $('#modal').classList.contains('on') || $('#inspect').classList.contains('on')) return;
+      e.preventDefault();
+      const back = $('#ruleBack');
+      if (back) back.click();
+    });
     U.initShell();
     U.stateRef = function () { return S; };
     bindHud();
