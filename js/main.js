@@ -1,0 +1,1492 @@
+/* 第一夜 · 生锈的守门人 —— 流程状态机、存档、解谜与 Boss */
+(function () {
+  const H = window.HORROR, D = H.data, A = H.art, audio = H.audio, U = H.ui;
+  const $ = U.$, $$ = U.$$;
+  const SAVEKEY = D.saveKey;
+  const MAX_NOTES = Object.keys(D.notes).length, MAX_CLUES = D.clueOrder.length;
+
+  let S = null, gen = 0, timers = [], bossBusy = false;
+
+  /* ───────── 存档 ───────── */
+  function defaultState() {
+    return {
+      v: 1,
+      step: 'title',
+      atTitle: true,
+      sub: {},
+      flags: {},
+      notes: [],
+      clues: [],
+      gate: [],
+      ruleMatched: [],
+      ruleRev: false,
+      stats: { wrong: 0, hints: 0, t0: Date.now(), hitsOk: 0, wrongBoss: 0 },
+      settings: { muted: false, vol: 0.7, flash: true },
+      done: false
+    };
+  }
+  function normalize(o) {
+    const d = defaultState();
+    const s = Object.assign({}, d, o);
+    s.settings = Object.assign({}, d.settings, o.settings || {});
+    s.stats = Object.assign({}, d.stats, o.stats || {});
+    s.sub = o.sub && typeof o.sub === 'object' ? o.sub : {};
+    s.flags = o.flags && typeof o.flags === 'object' ? o.flags : {};
+    s.notes = Array.isArray(o.notes) ? o.notes.filter(function (k) { return !!D.notes[k]; }) : [];
+    s.clues = Array.isArray(o.clues) ? o.clues.filter(function (k) { return !!D.clues[k]; }) : [];
+    s.gate = Array.isArray(o.gate) ? o.gate.filter(function (k) { return D.hotspots.some(function (h) { return h.id === k; }); }) : [];
+    s.ruleMatched = Array.isArray(o.ruleMatched) ? o.ruleMatched.filter(function (k) { return ['lamp', 'lock', 'paper', 'mirror'].indexOf(k) >= 0; }) : [];
+    s.stats.t0 = Number(s.stats.t0) || Date.now();
+    s.settings.vol = Math.max(0, Math.min(1, Number(s.settings.vol)));
+    if (isNaN(s.settings.vol)) s.settings.vol = 0.7;
+    return s;
+  }
+  function load() {
+    try {
+      const raw = localStorage.getItem(SAVEKEY);
+      if (!raw) return null;
+      const o = JSON.parse(raw);
+      if (!o || o.v !== 1) return null;
+      return normalize(o);
+    } catch (e) { return null; }
+  }
+  function save() {
+    if (!S) return;
+    try { localStorage.setItem(SAVEKEY, JSON.stringify(S)); } catch (e) { /* 隐私模式下忽略 */ }
+  }
+
+  /* ───────── 计时器（切场景即清） ───────── */
+  function later(fn, ms) {
+    const g = gen;
+    const id = setTimeout(function () {
+      timers = timers.filter(function (t) { return t !== id; });
+      if (g !== gen) return;
+      fn();
+    }, ms);
+    timers.push(id);
+    return id;
+  }
+  function clearTimers() {
+    timers.forEach(clearTimeout);
+    timers = [];
+  }
+
+  /* ───────── 声音 ───────── */
+  function unlockAudio() {
+    if (!audio.isUnlocked()) {
+      try {
+        audio.unlock();
+        audio.setVolume(S.settings.vol);
+        audio.setMuted(S.settings.muted);
+      } catch (e) { /* 忽略 */ }
+    }
+  }
+
+  /* ───────── 手记 / 线索 ───────── */
+  function addNotes(keys) {
+    const added = [];
+    keys.forEach(function (k) {
+      if (D.notes[k] && S.notes.indexOf(k) < 0) { S.notes.push(k); added.push(k); }
+    });
+    if (!added.length) return added;
+    save();
+    U.markNewNote(); U.syncHud();
+    audio.sfx('page');
+    U.toast('手记 +' + added.length + ' · ' + added.map(function (k) { return '《' + D.notes[k].title + '》'; }).join(' '), 3000);
+    if ($('#book').classList.contains('on')) U.renderBook();
+    return added;
+  }
+  function addNote(k) { return addNotes([k]); }
+  function addClue(k) {
+    if (!D.clues[k] || S.clues.indexOf(k) >= 0) return false;
+    S.clues.push(k);
+    save();
+    U.syncHud();
+    audio.sfx('page');
+    U.toast('线索 +1 · ' + D.clues[k], 2800);
+    if ($('#book').classList.contains('on')) { U.renderBook(); }
+    return true;
+  }
+
+  /* ───────── 通用小件 ───────── */
+  function bottleBtn(k, name, f, small) {
+    return '<button class="bottle" data-k="' + k + '" type="button">' + A.bottleSVG(k) +
+      '<span class="b-txt"><b>' + name + '</b><em>' + f + '</em>' + (small ? '<small>' + small + '</small>' : '') + '</span></button>';
+  }
+  function stepLabel(step) {
+    return ({
+      prologue: '序章 · 雨夜巷口', explore: '勘查 · 锈门铜锁', rule: '夜规 · 对号入座', hold: '屏息 · 近锁',
+      lock: '实验 · 铜锁除锈', safe1: '安全锚 · 三足屋', window: '实验 · 守夜窗', safe2: '安全锚 · 复盘',
+      cu: '实验 · 听名门', bossIntro: '听名 · 门开', boss: 'Boss · 铜锈守门人', bossEnd: '余烬 · 顾伯',
+      quiz: '回魂 · 三盏灯', ending: '结局 · 天亮', done: '已完成 · 可重玩'
+    })[step] || '序章';
+  }
+  function startFresh() {
+    U.closeModal();
+    clearTimers(); gen++;
+    S = defaultState();
+    S.atTitle = false;
+    S.step = 'prologue';
+    save();
+    enterStep('prologue');
+  }
+
+  /* ───────── 场景分发 ───────── */
+  function enterStep(step) {
+    gen++; clearTimers();
+    holdCtl = null; bossBusy = false;
+    U.closeBook(); U.closeInspect(); U.closeModal(); U.closeDlg();
+    S.atTitle = false;
+    S.step = step;
+    save();
+    try { window.scrollTo(0, 0); } catch (e) {}
+    const fn = RENDER[step] || RENDER.title;
+    fn();
+    U.syncHud();
+  }
+
+  /* ══════════════════ 标题 ══════════════════ */
+  function renderTitle() {
+    S.atTitle = true; save();
+    audio.setMood('title', { tension: 1 });
+    const hasSave = S.step !== 'title';
+    const contLabel = S.done || S.step === 'done' ? '已完成 · 回看结局' : stepLabel(S.step);
+    U.setScene('title',
+      '<div class="scene scene-title">' +
+        '<div class="scene-art"><div class="title-art">' + A.gate({ title: true, eye: 'closed' }) + '</div></div>' +
+        '<div class="title-shade"></div>' +
+        '<div class="title-content">' +
+          '<div class="title-top">熄炉巷守夜手记 <span>恐怖试玩章 · 第一夜</span></div>' +
+          '<div class="title-night">第一夜 · 恐怖试玩章</div>' +
+          '<h1 class="title-cn">元素炼金屋<span>生锈的守门人</span></h1>' +
+          '<div class="title-sub">ELEMENTAL ALKEMY HOUSE · NIGHT ONE</div>' +
+          '<div class="title-tag">被撕去的第七页，就在巷子里</div>' +
+          '<div class="title-actions">' +
+            '<button class="btn primary" id="btnNew" type="button">' + U.icon('flame') + ' 第一次敲巷子的门 <small>从序章开始 · 约 25 分钟</small></button>' +
+            (hasSave ? '<button class="btn ghost" id="btnContinue" type="button">' + U.icon('rewind') + ' 续夜 · 接着守 <small>' + contLabel + '</small></button>' : '') +
+          '</div>' +
+          '<div class="title-notes">' +
+            '<span>中式民俗化学恐怖</span><span>铁 · 铜 · 离子反应 · 氧化还原</span><span>手记会自动记下方程式</span>' +
+            '<label><input type="checkbox" id="optFlash"' + (S.settings.flash ? ' checked' : '') + '> 闪烁与惊吓提示</label>' +
+          '</div>' +
+        '</div>' +
+        '<div class="title-vline">雨夜三更，铜锁生绿。<b>谁让你点灯的？</b></div>' +
+        '<div class="title-seal"><b>熄炉巷 · 守夜棚</b>非请勿入 · 灯灭即止</div>' +
+      '</div>');
+
+    const opt = $('#optFlash');
+    if (opt) opt.addEventListener('change', function () {
+      S.settings.flash = !!opt.checked; save(); U.syncHud();
+      audio.sfx('ui');
+    });
+    $('#btnNew').addEventListener('click', function () {
+      unlockAudio(); audio.sfx('ui');
+      if (hasSave) {
+        U.modal({
+          title: '重新从序章开始？',
+          text: '当前的手记、线索和进度会被清空，重新走进熄炉巷。',
+          ok: '重新守夜', cancel: '再想想', danger: true,
+          onOk: startFresh
+        });
+      } else startFresh();
+    });
+    const bc = $('#btnContinue');
+    if (bc) bc.addEventListener('click', function () {
+      unlockAudio(); audio.sfx('ui');
+      S.atTitle = false; save();
+      enterStep(S.done || S.step === 'done' ? 'done' : S.step);
+    });
+  }
+
+  /* ══════════════════ 序章 ══════════════════ */
+  function renderPrologue() {
+    audio.setMood('gate', { tension: 1 });
+    U.setScene('prologue',
+      '<div class="scene scene-prologue">' +
+        '<div class="gate-bg"><div class="gate-frame">' + A.gate({ eye: 'peek' }) + '<div class="gate-shade"></div></div></div>' +
+      '</div>');
+    U.say(D.prologue, function () {
+      S.sub = {}; S.step = 'explore'; save(); enterStep('explore');
+    });
+  }
+
+  /* ══════════════════ 现场勘查 ══════════════════ */
+  const SPOT_ICON = { rust: 'rust', lock: 'lock', notice: 'note', lamp: 'lamp', paper: 'paper', puddle: 'puddle' };
+  function renderExplore() {
+    audio.setMood('gate', { tension: 1 });
+    const HS = D.hotspots;
+    const seen = function (id) { return S.gate.indexOf(id) >= 0; };
+    const dots = HS.map(function (h) { return '<i data-dot="' + h.id + '" class="' + (seen(h.id) ? 'on' : '') + '"></i>'; }).join('');
+    const hs = HS.map(function (h) {
+      return '<button class="hs ' + (seen(h.id) ? 'seen' : '') + '" data-id="' + h.id + '" type="button" style="left:' + h.x + '%;top:' + h.y + '%" aria-label="细看：' + h.name + '">' +
+        '<span class="ring"></span><span class="core"></span><span class="lab">' + h.name + '</span></button>';
+    }).join('');
+    const chips = HS.map(function (h) {
+      return '<button class="hschip ' + (seen(h.id) ? 'seen' : '') + '" data-id="' + h.id + '" type="button">' + U.icon(SPOT_ICON[h.detail] || 'eye') + '<span>' + h.name + '</span></button>';
+    }).join('');
+
+    U.setScene('explore',
+      '<div class="scene scene-explore">' +
+        '<div class="gate-bg">' +
+          '<div class="gate-frame">' + A.gate({ eye: 'peek' }) + '<div class="gate-shade"></div><div class="hotspot-layer">' + hs + '</div></div>' +
+          '<div class="hs-chips">' + chips + '</div>' +
+        '</div>' +
+        '<div class="explore-hud"><div class="exp-kicker">现场勘查 · 熄炉巷</div><div class="exp-title">先看清这条巷子</div><div class="exp-desc">点发光的标记细看：铁门、铜锁、夜规牌、长明灯、纸扎人、积水。查得越多，手记越厚。</div></div>' +
+        '<div class="exp-progress"><b id="expCount">0</b>/6 <span class="dots">' + dots + '</span></div>' +
+        '<div class="exp-cta"><small id="expTip"></small><button class="btn primary" id="btnToRules" type="button" disabled>' + U.icon('lamp') + ' 去檐下看夜规</button></div>' +
+        '<div class="explore-hint">点标记细看 · 右上角随时打开手记</div>' +
+      '</div>');
+
+    $$('.hs, .hschip').forEach(function (el) {
+      el.addEventListener('click', function () { openInspect(el.getAttribute('data-id')); });
+    });
+    $('#btnToRules').addEventListener('click', function () {
+      if (S.gate.length < 3) return;
+      unlockAudio(); audio.sfx('ui');
+      S.sub = {}; S.step = 'rule'; save(); enterStep('rule');
+    });
+    updExplore();
+  }
+  function updExplore() {
+    if (!$('#expCount')) return;
+    const n = S.gate.length;
+    $('#expCount').textContent = n;
+    $$('.exp-progress .dots i').forEach(function (d) { d.classList.toggle('on', S.gate.indexOf(d.getAttribute('data-dot')) >= 0); });
+    $$('.hs, .hschip').forEach(function (el) { el.classList.toggle('seen', S.gate.indexOf(el.getAttribute('data-id')) >= 0); });
+    const btn = $('#btnToRules');
+    if (btn) btn.disabled = n < 3;
+    const tip = $('#expTip');
+    if (tip) tip.textContent = n < 3 ? '至少再查 ' + (3 - n) + ' 处，才看得懂夜规' : '看够了。去檐下对照夜规 →';
+  }
+  function openInspect(id) {
+    const h = D.hotspots.filter(function (x) { return x.id === id; })[0];
+    if (!h) return;
+    audio.sfx('ui');
+    const freshClue = S.clues.indexOf(h.clue) < 0;
+    if (freshClue) S.clues.push(h.clue);
+    const freshSpot = S.gate.indexOf(id) < 0;
+    if (freshSpot) S.gate.push(id);
+    if (freshClue || freshSpot) save();
+    const html = '<div class="inspect-box">' +
+        '<div class="inspect-art">' + A.detail(h.detail) + '</div>' +
+        '<div class="inspect-info">' +
+          '<div class="insp-kicker">现场细看 · ' + h.name + '</div>' +
+          '<div class="insp-title">' + h.name + '</div>' +
+          '<div class="insp-obs">' + h.obs.map(function (t) { return '<p>' + t + '</p>'; }).join('') + '</div>' +
+          '<div class="insp-note">' + (freshClue ? '<span class="inspect-new">新线索</span> ' : '') + h.note + '</div>' +
+          '<div class="insp-foot"><small>' + (freshSpot ? '细看后自动记入手记与线索' : '这条已抄进手记 · 线索 ' + S.clues.length + ' / ' + MAX_CLUES) + '</small>' +
+          '<button class="btn primary" id="inspOk" type="button">' + (freshSpot ? '收进手记' : '合上') + '</button></div>' +
+        '</div>' +
+      '</div>' +
+      '<button class="inspect-close" type="button" aria-label="关闭细看">×</button>';
+    U.showInspect(html);
+    if (freshClue) audio.sfx('page');
+    if (freshClue) U.toast('线索 +1 · ' + D.clues[h.clue], 2400);
+    const st = $('#inspOk'); if (st) st.addEventListener('click', function () { audio.sfx('ui'); U.closeInspect(); });
+    U.onInspectClose = function () { updExplore(); U.syncHud(); if ($('#book').classList.contains('on')) U.renderBook(); };
+    updExplore(); U.syncHud();
+  }
+
+  /* ══════════════════ 夜规配对 ══════════════════ */
+  const RULE_IDS = ['lamp', 'lock', 'paper', 'mirror'];
+  const RULE_HINTS = [
+    '先挑最扎眼的：哪段经历里“火”不对？哪段里“绿锈”在动？哪张脸朝错了方向？哪个影子慢了？',
+    '对应关系：灯焰—长明灯；铜绿—铜锁；纸人—纸扎人；倒影—水洼。逐条点，配错它会告诉你为什么。'
+  ];
+  function renderRule() {
+    audio.setMood('gate', { tension: 1 });
+    let selR = null, selE = null, hintLv = 0, locked = false;
+    const matched = function (id) { return S.ruleMatched.indexOf(id) >= 0; };
+    const ruleCards = RULE_IDS.map(function (id) {
+      const r = D.rules[id]; const m = matched(id);
+      return '<button class="rcard r-rule ' + (m ? 'matched' : '') + '" data-rid="' + id + '" data-num="' + r.n + '" type="button"><b>' + r.title + '</b><span>' + r.text + '</span></button>';
+    }).join('');
+    const expCards = D.rulePairs.map(function (e) {
+      const m = matched(e.id);
+      return '<button class="rcard r-exp ' + (m ? 'matched' : '') + '" data-eid="' + e.id + '" type="button"><span class="ric">' + U.icon(e.eIcon) + '</span><div><b>' + e.eTitle + '</b><span>' + e.eText + '</span></div></button>';
+    }).join('');
+
+    U.setScene('rule',
+      '<div class="scene scene-rule scene-rules">' +
+        '<div class="gate-bg"><div class="gate-frame">' + A.gate({ eye: 'peek' }) + '<div class="gate-shade"></div></div><div class="rules-dim"></div></div>' +
+        '<div class="rules-sheet">' +
+          '<div class="sheet-head">' +
+            '<div><div class="sheet-kicker">夜规 · 对号入座</div><h2 class="sheet-title">四条夜规，四段经历</h2>' +
+            '<div class="sheet-sub">把木牌上抄来的规矩，和刚才亲眼看见的异象配成对：先点左边一条规矩，再点右边一段经历。</div></div>' +
+            '<div class="sheet-count" id="ruleCount"></div>' +
+          '</div>' +
+          '<div class="rules-cols">' +
+            '<div class="rcol"><div class="rcol-h">夜规 · 抄本</div>' + ruleCards + '</div>' +
+            '<div class="rcol"><div class="rcol-h">经历 · 巷子里看见的</div>' + expCards + '</div>' +
+          '</div>' +
+          '<div class="rules-foot">' +
+            '<div class="rules-msg" id="ruleMsg">檐下的灯焰、锁上的铜绿、纸人的脸、水洼的倒影——都对得上哪一条？</div>' +
+            '<div class="hint-box" id="ruleHintBox"></div>' +
+            '<div class="sheet-actions">' +
+              '<button class="btn small hint-btn" id="ruleHint" type="button">' + U.icon('hint') + ' 提示 <span id="ruleHintN">0/2</span></button>' +
+              '<button class="btn primary" id="ruleNext" type="button" disabled>' + U.icon('lock') + ' 看懂规矩了，去碰铜锁</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>');
+
+    const msg = $('#ruleMsg');
+    function paintSel() {
+      $$('.rcard.r-rule').forEach(function (c) { c.classList.toggle('sel', c.getAttribute('data-rid') === selR && !c.classList.contains('matched')); });
+      $$('.rcard.r-exp').forEach(function (c) { c.classList.toggle('sel', c.getAttribute('data-eid') === selE && !c.classList.contains('matched')); });
+    }
+    function refreshCount() {
+      $('#ruleCount').textContent = S.ruleMatched.length + ' / 4';
+      const all = S.ruleMatched.length >= 4;
+      $('#ruleNext').disabled = !all;
+      if (all && msg.className.indexOf('good') < 0) {
+        msg.className = 'rules-msg good';
+        msg.textContent = '四条夜规全对上了。可规矩是死的——巷子里的东西，不一定照规矩来。';
+      }
+    }
+    function attempt(rid, eid) {
+      if (locked) return;
+      selR = null; selE = null; paintSel();
+      const r = D.rules[rid];
+      const rc = $('.rcard.r-rule[data-rid="' + rid + '"]');
+      const ec = $('.rcard.r-exp[data-eid="' + eid + '"]');
+      if (rid === eid) {
+        if (S.ruleMatched.indexOf(rid) < 0) S.ruleMatched.push(rid);
+        save();
+        [rc, ec].forEach(function (c) {
+          if (!c) return;
+          c.classList.remove('sel', 'wrong'); c.classList.add('matched', 'just-matched');
+          setTimeout(function () { c.classList.remove('just-matched'); }, 850);
+        });
+        audio.sfx('chime');
+        msg.className = 'rules-msg good';
+        msg.textContent = '对上了：第' + r.n + '条「' + r.title + '」——' + D.rulePairs.filter(function (e) { return e.id === eid; })[0].eTitle + '。';
+        refreshCount();
+      } else {
+        if (ec) {
+          ec.classList.remove('wrong'); void ec.offsetWidth; ec.classList.add('wrong');
+          setTimeout(function () { ec.classList.remove('wrong'); }, 600);
+        }
+        audio.sfx('wrong');
+        msg.className = 'rules-msg bad';
+        msg.textContent = D.ruleWrong[rid] || '这条对不上。再看一眼这段经历里最扎眼的变化。';
+      }
+    }
+    $$('.rcard.r-rule').forEach(function (c) {
+      c.addEventListener('click', function () {
+        if (c.classList.contains('matched')) return;
+        const rid = c.getAttribute('data-rid');
+        selR = selR === rid ? null : rid;
+        audio.sfx('ui');
+        if (selR && selE) attempt(selR, selE); else paintSel();
+      });
+    });
+    $$('.rcard.r-exp').forEach(function (c) {
+      c.addEventListener('click', function () {
+        if (c.classList.contains('matched')) return;
+        const eid = c.getAttribute('data-eid');
+        selE = selE === eid ? null : eid;
+        audio.sfx('ui');
+        if (selR && selE) attempt(selR, selE); else paintSel();
+      });
+    });
+    $('#ruleHint').addEventListener('click', function () {
+      if (hintLv >= 2) return;
+      hintLv++;
+      S.stats.hints++; save();
+      const box = $('#ruleHintBox');
+      box.textContent = RULE_HINTS[hintLv - 1]; box.classList.add('on');
+      $('#ruleHintN').textContent = hintLv + '/2';
+      if (hintLv >= 2) { const b = $('#ruleHint'); b.disabled = true; b.lastChild.textContent = ' 提示已给完'; }
+      audio.sfx('ui');
+    });
+    $('#ruleNext').addEventListener('click', function () {
+      if (S.ruleMatched.length < 4) return;
+      audio.sfx('ui');
+      S.sub = {}; S.step = 'hold'; save(); enterStep('hold');
+    });
+    refreshCount();
+    paintSel();
+  }
+
+  /* ══════════════════ 屏息近锁 ══════════════════ */
+  let holdCtl = null;
+  function renderHold() {
+    audio.setMood('hold', { tension: 3 });
+    const done = S.sub.hold === 'done';
+    U.setScene('hold',
+      '<div class="scene scene-hold">' +
+        '<div class="scene-art"><div class="lock-close-fx" style="position:absolute;inset:0">' + A.lockClose() + '</div></div>' +
+        '<div class="hold-ui ' + (done ? 'done' : '') + '" id="holdUi">' +
+          '<div class="hold-kicker">第二幕 · 屏息近锁</div>' +
+          '<div class="hold-title">先别喘气</div>' +
+          '<div class="hold-desc">锁面的铜绿朝你的指尖立起来——它闻的是活人的呼吸。夜规第二条：要碰铜锁，先屏住气。按住下面的手，把这一口气蓄满。</div>' +
+          '<div class="hold-wrap">' +
+            '<button class="breath-btn ' + (done ? 'ok' : '') + '" id="breathBtn" type="button" aria-label="按住屏息"><span class="br-ring"></span>' + U.icon('hand') + '</button>' +
+            '<div class="hold-state"><b id="holdStateB">按住 · 屏息</b><span id="holdStateT">按住不放，等铜绿退到锁缝里再松手。蓄满前松手，会呛出来。</span></div>' +
+          '</div>' +
+          '<button class="btn primary hold-next" id="holdNext" type="button"' + (done ? '' : ' disabled') + '>' + U.icon('lock') + ' 伸手碰锁</button>' +
+          '<div class="hold-success">屏住了。铜绿在离指尖半寸的地方停住，像一层忽然睡着的苔。<br>锁身“咔”地轻响，锁扣弹开了一条缝。</div>' +
+        '</div>' +
+      '</div>');
+
+    const root = $('.scene-hold'), ui = $('#holdUi'), btn = $('#breathBtn'), nextBtn = $('#holdNext');
+    const HOLD_MS = 1400;
+    let holding = false, val = done ? 1 : 0, raf = 0, last = 0, finished = done, failTimer = null;
+    function paint(v) {
+      val = Math.max(0, Math.min(1, v));
+      root.style.setProperty('--hold', val.toFixed(3));
+      btn.style.setProperty('--hold', val.toFixed(3));
+    }
+    paint(val);
+    if (done) root.style.setProperty('--hold', '1');
+
+    function stopRaf() { if (raf) cancelAnimationFrame(raf); raf = 0; }
+    function complete() {
+      if (finished) return;
+      finished = true; holding = false; stopRaf(); paint(1);
+      root.classList.remove('hold-holding');
+      btn.classList.remove('holding'); btn.classList.add('ok');
+      ui.classList.remove('gasp'); ui.classList.add('done');
+      nextBtn.disabled = false;
+      S.sub.hold = 'done'; save();
+      audio.sfx('lampOn'); U.flash('amber'); U.shake(root, 'shake-soft');
+      audio.setTension(1);
+    }
+    function fail() {
+      holding = false; stopRaf();
+      root.classList.remove('hold-holding'); btn.classList.remove('holding');
+      ui.classList.remove('gasp'); void ui.offsetWidth; ui.classList.add('gasp');
+      audio.sfx('lowknock'); U.flash('red');
+      $('#holdStateB').textContent = '呛出来了';
+      $('#holdStateT').textContent = '铜绿“唰”地扑上来半寸，你本能地松了手。它又慢慢缩回去，像在等你再试。';
+      const from = val, t0 = performance.now();
+      (function drain(now) {
+        if (finished) return;
+        const k = Math.min(1, (now - t0) / 280);
+        paint(from * (1 - k));
+        if (k < 1) requestAnimationFrame(drain);
+      })(t0);
+      clearTimeout(failTimer);
+      failTimer = setTimeout(function () {
+        if (finished) return;
+        $('#holdStateB').textContent = '按住 · 屏息';
+        $('#holdStateT').textContent = '再来。按住不放，等铜绿退到锁缝里再松手。';
+      }, 2400);
+      S.stats.wrong++; save();
+    }
+    function tick(now) {
+      if (!holding) return;
+      if (!last) last = now;
+      const dt = Math.min(64, now - last); last = now;
+      const nv = Math.min(1, val + dt / HOLD_MS);
+      paint(nv);
+      $('#holdStateT').textContent = nv < 0.45 ? '铜绿还在往指尖爬……别松。' : nv < 0.85 ? '它在往上够，稳住，别换气。' : '快到头了……再憋半口气。';
+      if (nv >= 1) { complete(); return; }
+      raf = requestAnimationFrame(tick);
+    }
+    function down(e) {
+      if (finished || holding) return;
+      if (e && e.type === 'pointerdown' && e.button !== undefined && e.button !== 0) return;
+      if (e && e.preventDefault) e.preventDefault();
+      holding = true; last = 0;
+      root.classList.add('hold-holding'); btn.classList.add('holding');
+      ui.classList.remove('gasp');
+      $('#holdStateB').textContent = '屏息中';
+      raf = requestAnimationFrame(tick);
+    }
+    function up() {
+      if (!holding) return;
+      if (val >= 0.97) complete();
+      else { stopRaf(); fail(); }
+    }
+    btn.addEventListener('pointerdown', down);
+    btn.addEventListener('pointerup', up);
+    btn.addEventListener('pointercancel', up);
+    btn.addEventListener('pointerleave', function () { if (holding) up(); });
+    btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    btn.addEventListener('keydown', function (e) {
+      if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { if (e.key === ' ') e.preventDefault(); down(); }
+    });
+    btn.addEventListener('keyup', function (e) { if (e.key === ' ' || e.key === 'Enter') up(); });
+    btn.addEventListener('blur', function () { if (holding) up(); });
+
+    nextBtn.addEventListener('click', function () {
+      if (!ui.classList.contains('done')) return;
+      audio.sfx('ui');
+      S.sub = {}; S.step = 'lock'; save(); enterStep('lock');
+    });
+    holdCtl = { cancel: function () { holding = false; stopRaf(); clearTimeout(failTimer); } };
+  }
+
+  /* ══════════════════ 实验解谜 · 一：铜锁除锈 ══════════════════ */
+  function lockSolvedHtml(k) {
+    const d = D.lock;
+    return '<b>成了。</b>' + (d.ok[k] || d.ok.HCl) + '<br><br>' + d.reveal +
+      '<span class="eq-chip">Cu₂(OH)₂CO₃ + 4H⁺ = 2Cu²⁺ + CO₂↑ + 3H₂O</span>';
+  }
+  function renderLock() {
+    audio.setMood('lock', { tension: 1 });
+    const d = D.lock;
+    const solved = S.sub.lock === 'solved';
+    const bottles = d.bottles.map(function (k) { const r = D.reagents[k]; return bottleBtn(k, r.name, r.f, r.note); }).join('');
+    const methods = d.methods.map(function (m) {
+      return '<button class="method" data-m="' + m.k + '" type="button"><span class="mk"></span><div><b>' + m.name + '</b><small>' + m.d + '</small></div></button>';
+    }).join('');
+    U.setScene('lock',
+      '<div class="scene scene-lock">' +
+        '<div class="scene-art"><div class="lock-art-wrap lock-fx ' + (solved ? 'solved' : '') + '" id="lockArt">' + A.lockBench() + '</div></div>' +
+        '<div class="pz-sheet" id="pzSheet">' +
+          '<div class="pz-scroll">' +
+            '<div class="pz-kicker">' + d.kicker + '</div>' +
+            '<h2 class="pz-title">' + d.title + '</h2>' +
+            '<p class="pz-sub">' + d.sub + '</p>' +
+            '<div class="pz-observe">' + d.sceneLine + '</div>' +
+            '<div class="pz-label">① 取一瓶药水 <small>看清化学式和说明再拿</small></div>' +
+            '<div class="bottle-grid" id="pzBottles">' + bottles + '</div>' +
+            '<div class="pz-label">② 选一种手法 <small>药水对了，手法也要对</small></div>' +
+            '<div id="pzMethods">' + methods + '</div>' +
+            '<div class="pz-result ' + (solved ? 'good' : '') + '" id="pzResult">' + (solved ? lockSolvedHtml(S.sub.lockPick) : '还没动手。先点一瓶药水，再选一种手法，然后点“动手”。') + '</div>' +
+          '</div>' +
+          '<div class="pz-foot" id="pzFoot"></div>' +
+        '</div>' +
+      '</div>');
+
+    const artEl = $('#lockArt'), sheet = $('#pzSheet'), res = $('#pzResult'), foot = $('#pzFoot');
+    let pickK = null, pickM = null, busy = solved, hintLv = 0;
+    const btns = $$('.bottle', sheet), mbtns = $$('.method', sheet);
+
+    function setFooterSolved() {
+      foot.innerHTML = '<button class="btn primary" id="pzNext" type="button">收好铜锁，退回屋里 →</button>';
+      $('#pzNext').addEventListener('click', function () { audio.sfx('ui'); S.sub = {}; S.step = 'safe1'; save(); enterStep('safe1'); });
+    }
+    if (solved) {
+      btns.forEach(function (b) { b.disabled = true; });
+      mbtns.forEach(function (b) { b.disabled = true; });
+      setFooterSolved();
+      return;
+    }
+    foot.innerHTML =
+      '<button class="btn primary" id="pzGo" type="button">' + U.icon('drop') + ' 动手</button>' +
+      '<button class="btn small hint-btn" id="pzHint" type="button">' + U.icon('hint') + ' 提示 <span id="pzHintN">0/2</span></button>' +
+      '<div class="hint-box" id="pzHintBox"></div>';
+
+    btns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (busy) return;
+        pickK = b.getAttribute('data-k');
+        btns.forEach(function (x) { x.classList.toggle('sel', x === b); });
+        audio.sfx('ui');
+      });
+    });
+    mbtns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (busy) return;
+        pickM = b.getAttribute('data-m');
+        mbtns.forEach(function (x) { x.classList.toggle('sel', x === b); });
+        audio.sfx('ui');
+      });
+    });
+    $('#pzHint').addEventListener('click', function () {
+      if (hintLv >= 2) return;
+      hintLv++;
+      S.stats.hints++; save();
+      const box = $('#pzHintBox');
+      box.textContent = d.hints[hintLv - 1]; box.classList.add('on');
+      $('#pzHintN').textContent = hintLv + '/2';
+      if (hintLv >= 2) { const b = $('#pzHint'); b.disabled = true; b.innerHTML = U.icon('hint') + ' 提示已给完'; }
+      audio.sfx('ui');
+    });
+    $('#pzGo').addEventListener('click', function () {
+      if (busy) return;
+      if (!pickK || !pickM) {
+        U.toast('先取一瓶药水，再选一种手法。');
+        U.shake(sheet, 'shake-soft');
+        return;
+      }
+      const k = pickK, m = pickM;
+      const good = !!d.ok[k] && m === 'swab';
+      if (good) {
+        busy = true;
+        btns.forEach(function (b) { b.disabled = true; });
+        mbtns.forEach(function (b) { b.disabled = true; });
+        const hb = $('#pzHint'); if (hb) hb.disabled = true;
+        const box = $('#pzHintBox'); if (box) box.classList.remove('on');
+        res.className = 'pz-result good';
+        res.innerHTML = lockSolvedHtml(k);
+        artEl.classList.remove('bad', 'scrub', 'solved'); void artEl.offsetWidth; artEl.classList.add('fizz');
+        audio.sfx('fizz'); U.flash('teal'); audio.setTension(2);
+        S.sub.lock = 'solved'; S.sub.lockPick = k;
+        addClue('c_lockmark');
+        save();
+        later(function () { artEl.classList.remove('fizz'); artEl.classList.add('solved'); audio.sfx('chime'); }, 1150);
+        later(function () { setFooterSolved(); }, 1500);
+      } else {
+        const txt = d.wrong[k + '|' + m] || '什么也没发生。换一瓶、换一种手法再想。';
+        const dangerous = (m === 'soak' && (k === 'HCl' || k === 'H2SO4'));
+        const map = d.wrongSfx || {};
+        let sname = map[k];
+        if (!sname || sname === 'warn') sname = dangerous ? 'hurt' : (m === 'soak' ? 'thud' : 'wrong');
+        audio.sfx(sname);
+        if (dangerous) { U.flash('red'); U.shake($('.scene-lock'), 'shake-hard'); audio.setTension(3); }
+        res.className = 'pz-result bad';
+        res.innerHTML = '<b>不对。</b>' + txt;
+        artEl.classList.remove('bad', 'scrub', 'fizz');
+        void artEl.offsetWidth;
+        artEl.classList.add('bad');
+        if (m === 'scrape' || k === 'AgNO3') artEl.classList.add('scrub');
+        later(function () { artEl.classList.remove('bad', 'scrub'); }, 900);
+        S.stats.wrong++; save();
+      }
+    });
+  }
+
+  /* ══════════════════ 安全锚（三足屋） ══════════════════ */
+  function renderSafe(n) {
+    audio.setMood(n === 1 ? 'safe' : 'safe2', { tension: 0 });
+    const lines = n === 1 ? D.safe1 : D.safe2;
+    const appScene = n === 1 ? 'safe1' : 'safe2';
+    const cls = n === 1 ? 'scene-safe1' : 'scene-safe2';
+    const tagB = n === 1 ? '安全锚 · 炉火还旺' : '安全锚 · 炉火重燃';
+    const tagS = n === 1 ? '雨声退到窗外。先喘口气，听小燧把刚才的反应捋一遍。' : '反手闩上门。把刚才的惊吓，拆成看得懂的反应。';
+    U.setScene(appScene,
+      '<div class="scene ' + cls + '">' +
+        '<div class="scene-art">' + A.safeRoom(n) + '</div>' +
+        '<div class="anchor-tag"><b>' + tagB + '</b><span>' + tagS + '</span></div>' +
+      '</div>');
+    audio.sfx('warm');
+    U.say(lines, function () {
+      if (n === 1) { S.sub = {}; S.step = 'window'; save(); enterStep('window'); }
+      else { S.sub = {}; S.step = 'cu'; save(); enterStep('cu'); }
+    }, {
+      onLine: function (l) {
+        if (n === 1 && l.fx === 'note') addNotes(['n_patina', 'n_acid_iron']);
+        if (n === 2 && l.fx === 'note') { S.ruleRev = true; addNote('n_rule_rev'); save(); }
+      }
+    });
+  }
+
+  /* ══════════════════ 实验解谜 · 二：守夜窗显影 ══════════════════ */
+  function renderWindow() {
+    const d = D.window;
+    const stage = S.sub.win || 'spray';
+    audio.setMood('window', { tension: stage === 'spray' ? 1 : 3 });
+    const revealed = stage !== 'spray';
+
+    if (stage === 'outro') {
+      U.setScene('window',
+        '<div class="scene scene-window">' +
+          '<div class="scene-art"><div class="win-art-wrap win-revealed win-choice" id="winArt">' + A.windowScene() + '</div></div>' +
+          '<div id="winChoiceSlot"></div>' +
+        '</div>');
+      startWinOutro();
+      return;
+    }
+
+    const bottles = d.bottles.map(function (k) {
+      const r = D.reagents[k];
+      const small = (d.labels[k] || r.note) + ' · ' + r.note;
+      return bottleBtn(k, r.name, r.f, small);
+    }).join('');
+    U.setScene('window',
+      '<div class="scene scene-window ' + (stage === 'choice' ? 'win-choice-stage' : '') + '">' +
+        '<div class="scene-art"><div class="win-art-wrap ' + (revealed ? 'win-revealed' : '') + ' ' + (stage !== 'spray' ? 'win-choice' : '') + '" id="winArt">' + A.windowScene() + '</div></div>' +
+        '<div class="pz-sheet win-sheet" id="winSheet"' + (stage !== 'spray' ? ' style="display:none"' : '') + '>' +
+          '<div class="pz-scroll">' +
+            '<div class="pz-kicker">' + d.kicker + '</div>' +
+            '<h2 class="pz-title">' + d.title + '</h2>' +
+            '<p class="pz-sub">' + d.sub + '</p>' +
+            '<div class="pz-observe">窗玻璃：几乎看不见的淡黄印子（顾伯用 FeCl₃ 溶液留下的）　｜　窗台：四只标签泡坏的喷雾瓶</div>' +
+            '<div class="pz-label">取一瓶喷雾 <small>标签只剩半边，看清残字和颜色</small></div>' +
+            '<div class="bottle-grid four" id="winBottles">' + bottles + '</div>' +
+            '<div class="win-status" id="winStatus">先认准哪瓶只认 Fe³⁺。喷错了，印子会被冲花。</div>' +
+          '</div>' +
+          '<div class="pz-foot" id="winFoot">' +
+            '<button class="btn primary" id="winGo" type="button">' + U.icon('drop') + ' 喷上去</button>' +
+            '<button class="btn small hint-btn" id="winHint" type="button">' + U.icon('hint') + ' 提示 <span id="winHintN">0/2</span></button>' +
+            '<div class="hint-box" id="winHintBox"></div>' +
+          '</div>' +
+        '</div>' +
+        '<div id="winChoiceSlot"></div>' +
+      '</div>');
+
+    if (stage === 'choice') { renderWinChoice(); return; }
+
+    const artEl = $('#winArt'), sheet = $('#winSheet'), st = $('#winStatus');
+    const bts = $$('.bottle', sheet);
+    let pick = null, busy = false, hintLv = 0;
+
+    bts.forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (busy) return;
+        pick = b.getAttribute('data-k');
+        bts.forEach(function (x) { x.classList.toggle('sel', x === b); });
+        audio.sfx('ui');
+      });
+    });
+    $('#winHint').addEventListener('click', function () {
+      if (hintLv >= 2) return;
+      hintLv++; S.stats.hints++; save();
+      const box = $('#winHintBox'); box.textContent = d.hints[hintLv - 1]; box.classList.add('on');
+      $('#winHintN').textContent = hintLv + '/2';
+      if (hintLv >= 2) { const b = $('#winHint'); b.disabled = true; b.innerHTML = U.icon('hint') + ' 提示已给完'; }
+      audio.sfx('ui');
+    });
+    $('#winGo').addEventListener('click', function () {
+      if (busy) return;
+      if (!pick) { U.toast('先取一瓶喷雾。'); U.shake(sheet, 'shake-soft'); return; }
+      const k = pick;
+      audio.sfx('spray');
+      if (k === 'KSCN') {
+        busy = true;
+        artEl.classList.remove('missed'); artEl.classList.add('spraying');
+        st.className = 'win-status good';
+        st.innerHTML = '<b>显形了。</b>' + d.okLine;
+        audio.sfx('fizz');
+        bts.forEach(function (b) { b.disabled = true; });
+        $('#winGo').disabled = true; $('#winHint').disabled = true;
+        const hb = $('#winHintBox'); if (hb) hb.classList.remove('on');
+        S.sub.win = 'choice'; save();
+        later(function () { artEl.classList.remove('spraying'); artEl.classList.add('win-revealed'); audio.sfx('chime'); U.flash('amber'); audio.setTension(3); }, 460);
+        later(function () { enterWinChoice(); }, 2400);
+      } else {
+        busy = true;
+        const txt = d.wrong[k] || '喷上去，什么也没显出来。';
+        artEl.classList.add('missed');
+        audio.sfx('wrong');
+        st.className = 'win-status bad';
+        st.innerHTML = '<b>没成。</b>' + txt;
+        U.shake(sheet, 'shake-soft');
+        S.stats.wrong++; save();
+        later(function () {
+          const cur = $('#winArt'); if (cur) cur.classList.remove('missed');
+          busy = false;
+        }, 560);
+      }
+    });
+  }
+  function enterWinChoice() {
+    const scene = $('.scene-window'); if (!scene) return;
+    scene.classList.add('win-choice-stage');
+    const sheet = $('#winSheet'); if (sheet) sheet.style.display = 'none';
+    const artEl = $('#winArt');
+    if (artEl) { artEl.classList.add('win-revealed', 'win-choice'); artEl.classList.remove('spraying'); }
+    audio.sfx('sting'); audio.setTension(3); U.flash('teal'); U.shake(scene, 'shake-soft');
+    renderWinChoice();
+  }
+  function renderWinChoice() {
+    const d = D.window, c = d.choice;
+    const slot = $('#winChoiceSlot'); if (!slot) return;
+    slot.innerHTML = '<div class="win-choicebox" id="winChoiceBox">' +
+        '<div class="wc-kicker">夜规 · 第四条</div>' +
+        '<h3>' + c.prompt + '</h3>' +
+        '<div class="wc-sub">' + c.sub + '</div>' +
+        '<div class="win-opts">' + c.opts.map(function (o) {
+          return '<button class="win-opt ' + (o.k === 'stare' ? 'stare' : '') + '" data-k="' + o.k + '" type="button">' + o.label + '</button>';
+        }).join('') + '</div>' +
+        '<div class="win-fb" id="winFb"></div>' +
+      '</div>';
+    const box = $('#winChoiceBox'), fb = $('#winFb');
+    $$('.win-opt', box).forEach(function (b) {
+      b.addEventListener('click', function () {
+        const k = b.getAttribute('data-k');
+        if (k === 'stare') {
+          $$('.win-opt', box).forEach(function (x) { x.disabled = true; });
+          audio.setTension(4); audio.sfx('sting'); audio.sfx('boom');
+          U.flash('red'); U.shake($('.scene-window'), 'shake-hard');
+          S.sub.win = 'outro'; save();
+          later(function () { startWinOutro(); }, 950);
+        } else {
+          b.disabled = true;
+          audio.sfx('hurt'); U.flash('red');
+          U.shake(box, 'shake-hard');
+          const artEl = $('#winArt'); if (artEl) { artEl.classList.add('missed'); later(function () { artEl.classList.remove('missed'); }, 480); }
+          fb.textContent = c.wrong[k] || '不对。再想想夜规第四条。';
+          S.stats.wrong++; save();
+        }
+      });
+    });
+  }
+  function startWinOutro() {
+    const slot = $('#winChoiceSlot'); if (slot) slot.innerHTML = '';
+    const scene = $('.scene-window'); if (scene) scene.classList.remove('win-choice-stage');
+    const artEl = $('#winArt'); if (artEl) { artEl.classList.add('win-choice', 'win-revealed'); artEl.style.display = ''; }
+    audio.setMood('window', { tension: 3 });
+    audio.sfx('whisper');
+    U.say(D.window.outro, function () {
+      addNote('n_scn');
+      S.sub = {}; S.step = 'safe2'; save(); enterStep('safe2');
+    }, {
+      onLine: function (l) {
+        if (l.fx === 'melt') addClue('c_window');
+      }
+    });
+  }
+
+  /* ══════════════════ 实验解谜 · 三：听名门铁牌 ══════════════════ */
+  function cuSolvedHtml() {
+    const d = D.cu;
+    return '<b>红字出来了。</b>' + d.ok + '<br><br>' + d.reveal +
+      '<span class="eq-chip">Fe + Cu²⁺ = Fe²⁺ + Cu</span>';
+  }
+  function renderCu() {
+    audio.setMood('cu', { tension: 1 });
+    const d = D.cu;
+    const solved = S.sub.cu === 'solved';
+    const bottles = d.bottles.map(function (k) {
+      const r = D.reagents[k];
+      const lab = d.labels[k] ? d.labels[k] + ' · ' + r.note : r.note;
+      return bottleBtn(k, r.name, r.f, lab);
+    }).join('');
+    const methods = d.methods.map(function (m) {
+      return '<button class="method" data-m="' + m.k + '" type="button"><span class="mk"></span><div><b>' + m.name + '</b><small>' + m.d + '</small></div></button>';
+    }).join('');
+    U.setScene('cu',
+      '<div class="scene scene-cu">' +
+        '<div class="scene-art"><div class="cu-art-wrap ' + (solved ? 'solved' : '') + '" id="cuArt">' + A.cuBench() + '</div></div>' +
+        '<div class="pz-sheet" id="pzSheet">' +
+          '<div class="pz-scroll">' +
+            '<div class="pz-kicker">' + d.kicker + '</div>' +
+            '<h2 class="pz-title">' + d.title + '</h2>' +
+            '<p class="pz-sub">' + d.sub + '</p>' +
+            '<div class="pz-observe">' + d.sceneLine + '</div>' +
+            '<div class="pz-label">① 取一瓶药水 <small>认颜色，也认离子</small></div>' +
+            '<div class="bottle-grid" id="pzBottles">' + bottles + '</div>' +
+            '<div class="pz-label">② 选一种手法 <small>要让字显出来，还不能糊</small></div>' +
+            '<div id="pzMethods">' + methods + '</div>' +
+            '<div class="pz-result ' + (solved ? 'good' : '') + '" id="pzResult">' + (solved ? cuSolvedHtml() : '铁牌是单质的铁。想想：谁能让它自己“长”出红字？') + '</div>' +
+          '</div>' +
+          '<div class="pz-foot" id="pzFoot"></div>' +
+        '</div>' +
+      '</div>');
+
+    const artEl = $('#cuArt'), sheet = $('#pzSheet'), res = $('#pzResult'), foot = $('#pzFoot');
+    const btns = $$('.bottle', sheet), mbtns = $$('.method', sheet);
+    let pickK = null, pickM = null, busy = solved, hintLv = 0;
+
+    function setFooterSolved() {
+      foot.innerHTML = '<button class="btn primary" id="pzNext" type="button">去听名门，念出这个名字 →</button>';
+      $('#pzNext').addEventListener('click', function () { audio.sfx('ui'); S.sub = {}; S.step = 'bossIntro'; save(); enterStep('bossIntro'); });
+    }
+    if (solved) {
+      btns.forEach(function (b) { b.disabled = true; });
+      mbtns.forEach(function (b) { b.disabled = true; });
+      setFooterSolved();
+      return;
+    }
+    foot.innerHTML =
+      '<button class="btn primary" id="pzGo" type="button">' + U.icon('drop') + ' 动手</button>' +
+      '<button class="btn small hint-btn" id="pzHint" type="button">' + U.icon('hint') + ' 提示 <span id="pzHintN">0/2</span></button>' +
+      '<div class="hint-box" id="pzHintBox"></div>';
+
+    function showHint() {
+      hintLv++;
+      S.stats.hints++; save();
+      const box = $('#pzHintBox');
+      let text = d.hints[hintLv - 1];
+      if (hintLv === 2 && pickK && d.hintsAfterFail && d.hintsAfterFail[pickK]) text = d.hintsAfterFail[pickK];
+      box.textContent = text; box.classList.add('on');
+      $('#pzHintN').textContent = hintLv + '/2';
+      if (hintLv >= 2) { const b = $('#pzHint'); b.disabled = true; b.innerHTML = U.icon('hint') + ' 提示已给完'; }
+    }
+    btns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (busy) return;
+        pickK = b.getAttribute('data-k');
+        btns.forEach(function (x) { x.classList.toggle('sel', x === b); });
+        audio.sfx('ui');
+        if (hintLv > 0 && hintLv < 2) { /* 保持原提示 */ }
+      });
+    });
+    mbtns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (busy) return;
+        pickM = b.getAttribute('data-m');
+        mbtns.forEach(function (x) { x.classList.toggle('sel', x === b); });
+        audio.sfx('ui');
+      });
+    });
+    $('#pzHint').addEventListener('click', function () {
+      if (hintLv >= 2) return;
+      audio.sfx('ui');
+      showHint();
+    });
+    $('#pzGo').addEventListener('click', function () {
+      if (busy) return;
+      if (!pickK || !pickM) { U.toast('先取一瓶药水，再选一种手法。'); U.shake(sheet, 'shake-soft'); return; }
+      const k = pickK, m = pickM;
+      const good = (k === 'CuSO4' && m === 'quick');
+      if (good) {
+        busy = true;
+        btns.forEach(function (b) { b.disabled = true; });
+        mbtns.forEach(function (b) { b.disabled = true; });
+        const hb = $('#pzHint'); if (hb) hb.disabled = true;
+        const box = $('#pzHintBox'); if (box) box.classList.remove('on');
+        res.className = 'pz-result good';
+        res.innerHTML = cuSolvedHtml();
+        artEl.classList.remove('wronging'); void artEl.offsetWidth; artEl.classList.add('solved');
+        audio.sfx('spray');
+        U.flash('amber'); audio.setTension(2);
+        S.sub.cu = 'solved'; S.sub.cuPick = k;
+        addClue('c_name');
+        addNote('n_cu_disp');
+        save();
+        later(function () { audio.sfx('hitCopper'); }, 700);
+        later(function () { audio.sfx('chime'); U.flash('amber'); }, 1900);
+        later(function () { setFooterSolved(); }, 900);
+      } else {
+        const key = k + '|' + m;
+        const txt = d.wrong[key] || (d.hintsAfterFail && d.hintsAfterFail[k]) || '什么也没发生。再想想：铁牌上只有单质铁。';
+        const harsh = (k === 'HCl' && m === 'soak');
+        audio.sfx(harsh ? 'hurt' : 'thud');
+        if (harsh) { U.flash('red'); audio.setTension(3); }
+        res.className = 'pz-result bad';
+        res.innerHTML = '<b>不对。</b>' + txt;
+        artEl.classList.remove('wronging'); void artEl.offsetWidth; artEl.classList.add('wronging');
+        later(function () { artEl.classList.remove('wronging'); }, 600);
+        if (hintLv === 1) { /* 第一次错后可再点提示拿到针对本瓶的说明 */ }
+        S.stats.wrong++; save();
+      }
+    });
+  }
+
+  /* ══════════════════ 听名 · 门开（Boss 登场） ══════════════════ */
+  function renderBossIntro() {
+    audio.setMood('bossintro', { tension: 3 });
+    U.setScene('bossIntro',
+      '<div class="scene scene-bossintro">' +
+        '<div class="scene-art">' + A.boss('shell') + '</div>' +
+      '</div>');
+    U.say(D.bossIntro, function () {
+      const p0 = D.boss.phases[0];
+      S.sub = { boss: { p: 0, hp: p0.hp, pressure: 0, flame: D.boss.maxFlame } };
+      audio.setMood('boss', { tension: 4, phase: 0 });
+      S.step = 'boss'; save(); enterStep('boss');
+    }, {
+      onLine: function (l) {
+        const scene = $('.scene-bossintro');
+        if (l.fx === 'bossEnter' && scene) {
+          scene.classList.add('entered');
+          audio.setMood('boss', { tension: 4, phase: 0 });
+          audio.sfx('boom'); U.flash('amber'); U.shake(scene, 'shake-hard');
+        }
+        if (l.fx === 'bossEye' && scene) { audio.setMood('boss', { tension: 5, phase: 0 }); U.shake(scene, 'shake-hard'); }
+      }
+    });
+  }
+
+  /* ══════════════════ Boss · 铜锈守门人 ══════════════════ */
+  function renderBoss() {
+    const d = D.boss;
+    if (!S.sub.boss) S.sub.boss = { p: 0, hp: d.phases[0].hp, pressure: 0, flame: d.maxFlame };
+    const B = S.sub.boss;
+    if (B.p >= d.phases.length) { B.p = d.phases.length - 1; B.hp = 1; }
+    if (B.hp === undefined || B.hp === null) B.hp = d.phases[B.p].hp;
+    if (B.hp <= 0) B.hp = 1;
+    if (B.pressure === undefined) B.pressure = 0;
+    if (B.flame === undefined) B.flame = d.maxFlame;
+    if (B.flame <= 0) B.flame = 1;
+    if (B.flame > d.maxFlame) B.flame = d.maxFlame;
+    let hintLv = 0, surgeN = Number(B.surgeN) || 0;
+    bossBusy = false;
+
+    const pips = d.phases.map(function (ph, i) {
+      return '<span class="boss-phase-pip ' + (i < B.p ? 'done' : i === B.p ? 'on' : '') + '" data-i="' + i + '"><i></i>' + ph.name + '</span>';
+    }).join('');
+    const flames = [0, 1, 2].map(function (i) { return '<span class="fl ' + (i >= B.flame ? 'off' : '') + '">' + U.icon('flame') + '</span>'; }).join('');
+    const psegs = [0, 1, 2, 3, 4, 5].map(function (i) { return '<span class="pseg ' + (i < B.pressure ? 'on' : '') + '"></span>'; }).join('');
+
+    U.setScene('boss',
+      '<div class="scene scene-boss">' +
+        '<div class="boss-root" id="bossRoot">' +
+          '<div class="boss-art" id="bossArt">' + A.boss(d.phases[B.p].key) + '</div>' +
+          '<div class="boss-fx" id="bossFx"></div>' +
+          '<div class="boss-top">' +
+            '<div class="boss-name">' + d.name + '<small>' + d.sub + '</small></div>' +
+            '<div class="boss-phases" id="bossPips">' + pips + '</div>' +
+            '<div class="boss-hpwrap"><span class="boss-hp-label" id="bossHpLabel"></span><div class="boss-hpbar" id="bossHpbar"></div></div>' +
+          '</div>' +
+          '<div class="boss-flame" id="bossFlame"><span>小燧</span>' + flames + '</div>' +
+          '<div class="boss-press ' + (B.pressure >= 4 ? 'high' : '') + '" id="bossPress">门息<span class="psegs" id="bossPsegs">' + psegs + '</span></div>' +
+          '<div class="boss-quip" id="bossQuip"><div class="bq-who" id="bqWho"></div><div class="bq-text" id="bqText"></div><div class="bq-eq" id="bqEq" hidden></div></div>' +
+          '<div class="boss-bottom">' +
+            '<div class="boss-hintbar"><button class="boss-hint-btn" id="bossHint" type="button">' + U.icon('hint') + ' 提示 <span id="bossHintN">0/2</span></button><span class="boss-hint-txt muted" id="bossHintTxt"></span></div>' +
+            '<div class="boss-hand" id="bossHand"></div>' +
+          '</div>' +
+          '<div class="boss-banner" id="bossBanner"><div class="bb-k" id="bbK"></div><div class="bb-t" id="bbT"></div><div class="bb-s" id="bbS"></div></div>' +
+          '<div class="boss-out" id="bossOut"><h3>门息散了</h3><p></p><button class="btn primary" id="bossOutBtn" type="button">从锈里看过去 →</button><div class="bo-tip"></div></div>' +
+        '</div>' +
+      '</div>');
+
+    const root = $('#bossRoot'), artEl = $('#bossArt'), fx = $('#bossFx'), hand = $('#bossHand'), quipEl = $('#bossQuip');
+    const bqWho = $('#bqWho'), bqText = $('#bqText'), bqEq = $('#bqEq'), hintBtn = $('#bossHint'), hintN = $('#bossHintN'), hintTxt = $('#bossHintTxt');
+
+    function ph() { return d.phases[B.p]; }
+    function setQuip(who, text, tone, eq) {
+      bqWho.textContent = who; bqText.textContent = text;
+      bqText.className = 'bq-text' + (tone ? ' ' + tone : '');
+      if (eq) { bqEq.hidden = false; bqEq.textContent = eq; } else { bqEq.hidden = true; bqEq.textContent = ''; }
+    }
+    function renderPips() {
+      $$('.boss-phase-pip', root).forEach(function (el, i) { el.classList.toggle('done', i < B.p); el.classList.toggle('on', i === B.p); });
+    }
+    function renderHp() {
+      const p = ph();
+      let s = '';
+      for (let i = 0; i < p.hp; i++) s += '<span class="boss-hpseg ' + (i < B.hp ? 'on ' + (p.key === 'core' ? 'core' : p.key === 'blood' ? 'blood' : '') : '') + '"></span>';
+      $('#bossHpbar').innerHTML = s;
+      $('#bossHpLabel').textContent = p.name + ' · 门息 ' + B.hp + ' / ' + p.hp;
+    }
+    function renderFlame() { $$('#bossFlame .fl').forEach(function (el, i) { el.classList.toggle('off', i >= B.flame); }); }
+    function renderPress() {
+      $$('#bossPsegs .pseg').forEach(function (el, i) { el.classList.toggle('on', i < B.pressure); });
+      $('#bossPress').classList.toggle('high', B.pressure >= 4);
+    }
+    function renderHint() {
+      hintN.textContent = hintLv + '/2';
+      if (hintLv === 0) { hintTxt.className = 'boss-hint-txt muted'; hintTxt.textContent = ph().goal; }
+      else { hintTxt.className = 'boss-hint-txt show'; hintTxt.textContent = ph().hints[hintLv - 1]; }
+      hintBtn.disabled = hintLv >= 2;
+    }
+    function renderHand() {
+      hand.innerHTML = ph().hand.map(function (k) {
+        const r = D.reagents[k];
+        return '<button class="reagent" data-k="' + k + '" type="button">' + A.bottleSVG(k) + '<span class="rt"><b>' + r.name + '</b><em>' + r.f + '</em></span></button>';
+      }).join('');
+      $$('.reagent', hand).forEach(function (b) { b.addEventListener('click', function () { throwReagent(b.getAttribute('data-k'), b); }); });
+    }
+    function spawnBurst(fxType) {
+      const types = fxType === 'acid' ? ['acid', 'acid', 'drip'] : fxType === 'copper' ? ['cu', 'cu', 'cusmoke', 'spark'] : ['ash', 'ash', 'leaf', 'spark'];
+      let html = '';
+      for (let i = 0; i < 24; i++) {
+        const t = types[Math.floor(Math.random() * types.length)];
+        const x = 50 + (Math.random() * 14 - 7);
+        const y = 36 + (Math.random() * 20 - 10);
+        const s = t === 'cusmoke' ? (26 + Math.random() * 30) : (5 + Math.random() * 9);
+        const dx = Math.round(Math.random() * 280 - 140);
+        const dy = Math.round(-10 - Math.random() * 200);
+        const rot = Math.round(Math.random() * 360);
+        html += '<span class="pf ' + t + '" style="--x:' + x.toFixed(1) + '%;--y:' + y.toFixed(1) + '%;--s:' + s.toFixed(0) + 'px;--d:' + (0.9 + Math.random() * 0.7).toFixed(2) + 's;--dl:' + (Math.random() * 0.12).toFixed(2) + 's;--dx:' + dx + 'px;--dy:' + dy + 'px;--gs:' + (0.9 + Math.random() * 0.9).toFixed(2) + ';--rot:' + rot + 'deg"></span>';
+      }
+      fx.insertAdjacentHTML('beforeend', html);
+      later(function () { if (fx) fx.innerHTML = ''; }, 2300);
+    }
+    function setBusy(b) {
+      bossBusy = b;
+      hand.style.pointerEvents = b ? 'none' : '';
+      $$('.reagent', hand).forEach(function (x) { x.disabled = b; });
+    }
+    function showOut() {
+      root.classList.add('is-out');
+      setQuip(d.name, ph().breakLine, 'bad');
+      $('#bossOut p').textContent = '最后一丝红雾散尽，锈甲一片片剥落，像一场倒着下的雨。神龛里只剩一个瘦瘦的老人影子，朝你抬了抬手。';
+      $('#bossOutBtn').textContent = '从锈里看过去 →';
+      const tip = $('.bo-tip', root); if (tip) tip.textContent = '第一夜 · Boss 战结束 · 手上还剩 ' + B.flame + ' 簇火';
+      $('#bossOutBtn').addEventListener('click', function () {
+        if ($('#bossOutBtn').dataset.locked) return;
+        $('#bossOutBtn').dataset.locked = '1';
+        audio.sfx('ui'); S.sub = {}; S.step = 'bossEnd'; save(); enterStep('bossEnd');
+      });
+    }
+    function breakPhase() {
+      const p = ph();
+      setBusy(true);
+      addNote(d.victoryNotes[B.p]);
+      const banner = $('#bossBanner');
+      $('#bbK').textContent = p.name + ' · 击破';
+      $('#bbT').textContent = p.breakTitle;
+      $('#bbS').textContent = p.breakSub;
+      banner.className = 'boss-banner on' + (B.p >= 1 ? ' blood' : '');
+      setQuip(d.name + ' · ' + p.name, p.breakLine, B.p === d.phases.length - 1 ? 'bad' : '');
+      audio.sfx('phase'); U.shake(root, 'shake-hard'); U.flash(B.p >= 1 ? 'red' : 'amber');
+      if (B.p < d.phases.length - 1) {
+        const np = d.phases[B.p + 1];
+        later(function () {
+          B.p++; B.hp = np.hp; B.pressure = 0; save();
+          artEl.innerHTML = A.boss(np.key);
+          artEl.classList.remove('entering'); void artEl.offsetWidth; artEl.classList.add('entering');
+          later(function () { artEl.classList.remove('entering'); }, 950);
+          renderPips(); renderHp(); renderFlame(); renderPress(); renderHand();
+          hintLv = 0; renderHint();
+          audio.setMood('boss', { tension: 4 + B.p * 0.6, phase: B.p });
+          setQuip(d.name + ' · ' + np.name, np.enterLine, '');
+          U.flash(B.p === 2 ? 'red' : 'amber');
+        }, 520);
+        later(function () {
+          banner.className = 'boss-banner';
+          setBusy(false); save();
+        }, 1900);
+      } else {
+        save();
+        later(function () {
+          banner.className = 'boss-banner';
+          showOut();
+          audio.sfx('lampOut'); U.flash('dark');
+          addClue('c_page');
+          later(function () { audio.sfx('boom'); audio.setMood('bossend', { tension: 1 }); }, 650);
+        }, 1700);
+      }
+    }
+    function resolveThrow(k, btn) {
+      const p = ph();
+      if (btn) btn.classList.remove('throwing');
+      if (p.valid[k]) {
+        const v = p.valid[k];
+        B.hp = Math.max(0, B.hp - 1);
+        root.classList.remove('boss-impulse'); void root.offsetWidth; root.classList.add('boss-impulse');
+        later(function () { root.classList.remove('boss-impulse'); }, 480);
+        spawnBurst(v.fx);
+        audio.sfx(v.fx === 'acid' ? 'hitAcid' : v.fx === 'copper' ? 'hitCopper' : 'hitIron');
+        U.flashFor(v.fx);
+        setQuip(d.name + ' · ' + p.name, v.line, 'good', v.eq);
+        S.stats.hitsOk = (S.stats.hitsOk || 0) + 1;
+        renderHp(); save();
+        if (B.hp <= 0) later(function () { breakPhase(); }, 820);
+        else later(function () { setBusy(false); }, 640);
+      } else {
+        const txt = p.wrong[k] || '药水泼上去，什么也没发生。';
+        S.stats.wrong++; S.stats.wrongBoss = (S.stats.wrongBoss || 0) + 1;
+        B.pressure++;
+        renderPress();
+        let line = txt, tone = 'bad', hold = false;
+        if (B.pressure >= d.pressureMax) {
+          line = d.surgeLines[surgeN % d.surgeLines.length]; surgeN++;
+          B.surgeN = surgeN;
+          B.pressure = 0; renderPress();
+          B.flame = Math.max(0, B.flame - 1); renderFlame();
+          audio.sfx('hurt'); U.flash('red'); U.shake(root, 'shake-hard');
+          if (B.flame <= 0) {
+            setQuip(d.name + ' · 门息', d.flameOut, 'bad');
+            audio.sfx('lampOut'); U.flash('dark');
+            save();
+            later(function () {
+              B.flame = 1; renderFlame(); save();
+              audio.sfx('lampOn'); U.flash('amber');
+              setQuip(d.name + ' · ' + ph().name, ph().enterLine, '');
+              setBusy(false);
+            }, 2500);
+            return;
+          }
+        } else {
+          audio.sfx('wrong'); U.shake(quipEl, 'shake-soft');
+        }
+        audio.setTension(4 + B.p * 0.6 + B.pressure * 0.3);
+        setQuip(d.name + ' · 门息', line, tone);
+        save();
+        later(function () { setBusy(false); }, 650);
+      }
+    }
+    function throwReagent(k, btn) {
+      if (bossBusy || root.classList.contains('is-out')) return;
+      setBusy(true);
+      if (btn) btn.classList.add('throwing');
+      audio.sfx('pour');
+      const tw = document.createElement('div');
+      tw.className = 'boss-throw'; tw.innerHTML = A.bottleSVG(k);
+      tw.style.setProperty('--tx', Math.round(Math.random() * 80 - 40) + 'px');
+      root.appendChild(tw);
+      later(function () { if (tw.parentNode) tw.parentNode.removeChild(tw); }, 580);
+      later(function () { resolveThrow(k, btn); }, 470);
+    }
+
+    hintBtn.addEventListener('click', function () {
+      if (hintLv >= 2) return;
+      hintLv++; audio.sfx('ui'); S.stats.hints++; save();
+      renderHint();
+    });
+
+    audio.setMood('boss', { tension: 4 + B.p * 0.6 + B.pressure * 0.25, phase: B.p });
+    renderHp(); renderFlame(); renderPress(); renderHand(); renderHint();
+    setQuip(d.name + ' · ' + ph().name, ph().enterLine, '');
+  }
+
+  /* ══════════════════ 余烬 · 顾伯 ══════════════════ */
+  function renderBossEnd() {
+    audio.setMood('bossend', { tension: 1 });
+    U.setScene('bossEnd',
+      '<div class="scene scene-bossend">' +
+        '<div class="scene-art">' + A.boss('calm') + '</div>' +
+      '</div>');
+    U.say(D.bossEnd, function () {
+      addClue('c_page');
+      S.sub = { quiz: { i: 0, lit: [false, false, false], done: [], finished: false } };
+      S.step = 'quiz'; save(); enterStep('quiz');
+    }, {
+      onLine: function (l) {
+        if (l.fx === 'calm') { audio.setMood('bossend', { tension: 1 }); audio.sfx('chime'); }
+        if (l.fx === 'pageGlow') addClue('c_page');
+      }
+    });
+  }
+
+  /* ══════════════════ 守夜考卷 · 回魂三问 ══════════════════ */
+  function renderQuiz() {
+    const q = D.quiz;
+    if (!S.sub.quiz) S.sub.quiz = { i: 0, lit: [false, false, false], done: [], finished: false };
+    const Q = S.sub.quiz;
+    if (!Array.isArray(Q.lit) || Q.lit.length !== 3) Q.lit = [false, false, false];
+    if (!Array.isArray(Q.done)) Q.done = [];
+    audio.setMood('quiz', { tension: 2 });
+
+    U.setScene('quiz',
+      '<div class="scene scene-quiz">' +
+        '<div class="scene-art" id="quizArt">' + A.quiz(Q.lit) + '</div>' +
+        '<div class="quiz-card" id="quizCard" style="visibility:hidden">' +
+          '<div class="quiz-kicker">' + q.kicker + '</div>' +
+          '<h2 class="quiz-title">' + q.title + '</h2>' +
+          '<div class="quiz-sub">' + q.sub + '</div>' +
+          '<div class="quiz-lamps">' + q.lamps.map(function (_, i) {
+            return '<span class="quiz-lampchip ' + (Q.lit[i] ? 'on' : '') + '" data-i="' + i + '"><span class="fl">' + U.icon('flame') + '</span>灯' + ['一', '二', '三'][i] + '</span>';
+          }).join('') + '</div>' +
+          '<div id="quizStage"></div>' +
+        '</div>' +
+      '</div>');
+
+    const card = $('#quizCard'), stage = $('#quizStage');
+    function redrawArt() {
+      const a = $('#quizArt'); if (a) a.innerHTML = A.quiz(Q.lit);
+      $$('.quiz-lampchip', card).forEach(function (el, j) { el.classList.toggle('on', !!Q.lit[j]); });
+    }
+    function showStage() {
+      card.style.visibility = 'visible';
+      if (!Q.finished && Q.lit.every(Boolean)) { Q.finished = true; save(); }
+      if (Q.finished) { renderDoneStage(); return; }
+      const i = Q.i, L = q.lamps[i];
+      stage.innerHTML = '<div class="quiz-q">' + L.q + '</div>' +
+        L.opts.map(function (o, j) {
+          return '<button class="quiz-opt" data-k="' + o.k + '" type="button"><span class="ql">' + 'ABC'[j] + '</span><span>' + o.t + '</span></button>';
+        }).join('') +
+        '<div class="quiz-fb" id="quizFb" style="display:none"></div>' +
+        '<button class="quiz-next btn primary" id="quizNext" type="button" style="display:none"></button>';
+      const fb = $('#quizFb'), nextBtn = $('#quizNext');
+      $$('.quiz-opt', stage).forEach(function (b) {
+        b.addEventListener('click', function () {
+          if (b.disabled || b.classList.contains('wrong')) return;
+          const k = b.getAttribute('data-k');
+          const o = L.opts.filter(function (x) { return x.k === k; })[0];
+          if (!o || Q.lit[i]) return;
+          if (o.ok) {
+            b.classList.add('right');
+            $$('.quiz-opt', stage).forEach(function (x) { x.disabled = true; });
+            fb.style.display = ''; fb.className = 'quiz-fb good'; fb.textContent = '答对了。' + o.why;
+            Q.lit[i] = true;
+            if (Q.done.indexOf(k) < 0) Q.done.push(k);
+            audio.sfx('chime'); U.flash('amber'); U.shake(card, 'shake-soft');
+            redrawArt();
+            nextBtn.style.display = '';
+            nextBtn.textContent = i < 2 ? '下一盏灯 →' : '三盏灯都亮了 →';
+            if (Q.lit.every(Boolean)) { Q.finished = true; addNote('n_quiz'); }
+            save();
+          } else {
+            b.classList.add('wrong'); b.disabled = true;
+            fb.style.display = ''; fb.className = 'quiz-fb bad'; fb.textContent = '不对。' + o.why;
+            audio.sfx('wrong'); U.shake(card, 'shake-soft');
+            S.stats.wrong++; save();
+          }
+        });
+      });
+      nextBtn.addEventListener('click', function () {
+        if (Q.finished) { showStage(); return; }
+        if (i < 2 && Q.lit[i]) { Q.i = i + 1; save(); audio.sfx('ui'); showStage(); }
+        else if (i === 2 && Q.lit[2]) { Q.finished = true; save(); audio.sfx('spark'); U.flash('amber'); showStage(); }
+      });
+      if (Q.lit[i]) {
+        /* 已答对但未 finished（例如刷新后）：直接给下一步 */
+        $$('.quiz-opt', stage).forEach(function (x) { x.disabled = true; });
+        fb.style.display = ''; fb.className = 'quiz-fb good'; fb.textContent = '这盏灯已经亮了。';
+        nextBtn.style.display = ''; nextBtn.textContent = i < 2 ? '下一盏灯 →' : '三盏灯都亮了 →';
+      }
+    }
+    function renderDoneStage() {
+      stage.innerHTML = '<div class="quiz-done"><p>' + q.allLit + '</p>' +
+        '<button class="btn primary" id="quizToEnd" type="button">天亮了，推门出去 →</button>' +
+        '<div class="quiz-note">第一夜 · 守夜考卷完成。手记里已补上“回魂灯”一条。</div></div>';
+      $('#quizToEnd').addEventListener('click', function () { audio.sfx('ui'); S.sub = {}; S.step = 'ending'; save(); enterStep('ending'); });
+    }
+    if (!S.flags.quizIntro) {
+      U.say(q.intro, function () { S.flags.quizIntro = true; save(); showStage(); });
+    } else {
+      showStage();
+    }
+  }
+
+  /* ══════════════════ 结局 · 章末钩子 ══════════════════ */
+  function renderEnding() {
+    const E = S.sub.end || 'dawn';
+    if (E === 'card') { renderEndCard('card'); return; }
+    if (E === 'hookstory') { renderHookStory(); return; }
+    if (E === 'done') { renderEndCard('done'); return; }
+
+    audio.setMood('dawn', { tension: 0 });
+    S.sub.end = 'dawn'; save();
+    U.setScene('ending',
+      '<div class="scene scene-ending">' +
+        '<div class="scene-art">' + A.dawn() + '</div>' +
+      '</div>');
+    U.say(D.endingDawn, function () {
+      S.sub.end = 'card'; save();
+      renderEndCard('card');
+    }, {
+      onLine: function (l) { if (l.fx === 'dawn') audio.setMood('dawn', { tension: 0 }); }
+    });
+  }
+  function renderHookStory() {
+    audio.setMood('hook', { tension: 3 });
+    U.setScene('ending',
+      '<div class="scene scene-ending">' +
+        '<div class="scene-art">' + A.hook() + '</div>' +
+      '</div>', 'hook');
+    U.say(D.endingHook, function () {
+      S.sub.end = 'done'; S.done = true; save();
+      renderEndCard('done');
+    }, {
+      onLine: function (l) {
+        if (l.fx === 'hookNight') audio.setMood('hook', { tension: 3 });
+        if (l.fx === 'knock') audio.setMood('hook', { tension: 4 });
+      }
+    });
+  }
+  function endCardHtml(kind) {
+    const done = kind === 'done';
+    const mins = Math.max(1, Math.round((Date.now() - (S.stats.t0 || Date.now())) / 60000));
+    function stat(b, s) { return '<div class="end-stat"><b>' + b + '</b><span>' + s + '</span></div>'; }
+    const stats = stat(S.notes.length + ' / ' + MAX_NOTES, '手记笔记') +
+      stat(S.clues.length + ' / ' + MAX_CLUES, '线索') +
+      stat('3 / 3', '回魂灯') +
+      stat(String(S.stats.wrong || 0), '试错次数') +
+      stat(String(S.stats.hints || 0), '用过的提示') +
+      stat(mins + ' 分', '守夜用时');
+    const next = '<div class="end-next"><small>下一夜 · 钩子</small><b>' + D.chapter.next + '</b><span>三更梆子响过，纸人抱着没点亮的灯，齐齐转向你的窗——“林昭，明晚，借个火。”</span></div>';
+    if (!done) {
+      return '<div class="end-card" id="endCard">' +
+        '<div class="end-left">' +
+          '<div class="end-seal-row"><span class="end-seal">封</span><span class="end-kicker">第一夜 · 通关</span></div>' +
+          '<h2 class="end-title">生锈的守门人</h2>' +
+          '<div class="end-tag">「灯没熄。名字，还差一个“替”字。」</div>' +
+          next +
+        '</div>' +
+        '<div class="end-right">' +
+          '<div class="end-stats">' + stats + '</div>' +
+          '<div class="end-actions"><button class="btn primary" id="btnToHook" type="button">看下一夜的信 →</button><button class="btn ghost" id="btnEndTitle" type="button">回标题</button></div>' +
+          '<div class="end-note">进度已存在本机。明晚回来，还能接着守。</div>' +
+        '</div>' +
+      '</div>';
+    }
+    return '<div class="end-card" id="endCard">' +
+      '<div class="end-left">' +
+        '<div class="end-seal-row"><span class="end-seal">封</span><span class="end-kicker">第一夜 · 已通关</span></div>' +
+        '<h2 class="end-title">灯，守住了</h2>' +
+        '<div class="end-tag">「明晚，纸人借火。——顾长庚」</div>' +
+        next +
+      '</div>' +
+      '<div class="end-right">' +
+        '<div class="end-stats">' + stats + '</div>' +
+        '<div class="end-actions"><button class="btn primary" id="btnReplay" type="button">重守这一夜</button><button class="btn ghost" id="btnEndTitle" type="button">回标题</button></div>' +
+        '<div class="end-note">这一夜已记进手记。重守会从序章开始，清空当前进度。</div>' +
+      '</div>' +
+    '</div>';
+  }
+  function renderEndCard(kind) {
+    const done = kind === 'done';
+    if (done) {
+      S.done = true; S.step = 'done'; S.sub.end = 'done'; save();
+      audio.setMood('dawn', { tension: 0 });
+      U.setScene('ending',
+        '<div class="scene scene-ending end-done"><div class="scene-art">' + A.hook() + '</div>' + endCardHtml('done') + '</div>', 'done');
+    } else {
+      audio.setMood('dawn', { tension: 0 });
+      U.setScene('ending',
+        '<div class="scene scene-ending"><div class="scene-art">' + A.dawn() + '</div>' + endCardHtml('card') + '</div>');
+    }
+    const bt = $('#btnEndTitle');
+    if (bt) bt.addEventListener('click', function () { audio.sfx('ui'); U.closeBook(); renderTitle(); });
+    const bh = $('#btnToHook');
+    if (bh) bh.addEventListener('click', function () {
+      audio.sfx('page');
+      S.sub.end = 'hookstory'; save();
+      enterStep('ending');
+    });
+    const br = $('#btnReplay');
+    if (br) br.addEventListener('click', function () {
+      audio.sfx('ui');
+      U.modal({
+        title: '重守这一夜？',
+        text: '会清空当前的手记、线索和通关记录，从序章的雨夜重新开始。',
+        ok: '重守这一夜', cancel: '再想想', danger: true, onOk: startFresh
+      });
+    });
+  }
+
+  /* ══════════════════ 分发与启动 ══════════════════ */
+  const RENDER = {
+    title: renderTitle, prologue: renderPrologue, explore: renderExplore, rule: renderRule, hold: renderHold,
+    lock: renderLock, safe1: function () { renderSafe(1); }, window: renderWindow, safe2: function () { renderSafe(2); },
+    cu: renderCu, bossIntro: renderBossIntro, boss: renderBoss, bossEnd: renderBossEnd, quiz: renderQuiz,
+    ending: renderEnding, done: function () { renderEndCard('done'); }
+  };
+
+  function bindHud() {
+    $('#btnFlash').addEventListener('click', function () {
+      unlockAudio();
+      S.settings.flash = !S.settings.flash; save(); U.syncHud(); audio.sfx('ui');
+      const opt = $('#optFlash'); if (opt) opt.checked = S.settings.flash;
+      U.toast(S.settings.flash ? '弱闪已关：完整闪烁和震动回来了。' : '弱闪已开：强闪减弱，震动收着点。', 2200);
+    });
+    $('#btnMute').addEventListener('click', function () {
+      unlockAudio();
+      S.settings.muted = !S.settings.muted;
+      audio.setMuted(S.settings.muted); save(); U.syncHud();
+      U.toast(S.settings.muted ? '已静音。音效字幕还在。' : '声音回来了。', 1700);
+    });
+    $('#volRange').addEventListener('input', function (e) {
+      unlockAudio();
+      const v = Math.max(0, Math.min(100, Number(e.target.value) || 0)) / 100;
+      S.settings.vol = v; audio.setVolume(v);
+      if (S.settings.muted) { S.settings.muted = false; audio.setMuted(false); U.syncHud(); }
+      save();
+    });
+    $('#btnRestart').addEventListener('click', function () {
+      unlockAudio();
+      if (S.step === 'title') return;
+      U.modal({
+        title: '重新开始这一夜？',
+        text: '当前的手记、线索和进度会被清空，从序章的雨夜重新走一遍。',
+        ok: '重新守夜', cancel: '再想想', danger: true, onOk: startFresh
+      });
+    });
+  }
+
+  function boot() {
+    U.initShell();
+    U.stateRef = function () { return S; };
+    bindHud();
+    ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) {
+      window.addEventListener(ev, function () { if (S) unlockAudio(); }, { passive: true });
+    });
+    const loaded = load();
+    if (!loaded) {
+      S = defaultState(); save();
+      renderTitle();
+    } else if (loaded.step === 'title' || loaded.atTitle) {
+      S = loaded; renderTitle();
+    } else if (loaded.step === 'done' || loaded.done) {
+      S = loaded; enterStep('done');
+    } else {
+      S = loaded; enterStep(S.step);
+    }
+    U.syncHud();
+  }
+
+  /* 调试 / 自动化测试接口 */
+  window.HORROR.app = {
+    get state() { return S; },
+    save: save,
+    step: function (name) { enterStep(name); },
+    fresh: startFresh,
+    title: renderTitle,
+    clearSave: function () { try { localStorage.removeItem(SAVEKEY); } catch (e) {} }
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();

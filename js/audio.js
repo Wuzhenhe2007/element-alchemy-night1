@@ -1,0 +1,333 @@
+/* 恐怖试玩章 · 原创 Web Audio：雨、炉火、八音盒《熄炉谣》、低频 drone、心跳、铜管与惊吓音效（无外部音频） */
+(function () {
+  const H = window.HORROR = window.HORROR || {};
+  const A = H.audio = {};
+  let ctx = null, master = null, comp = null, duck = null;
+  let layers = null, unlocked = false, muted = false, vol = 0.8;
+  let mood = 'title', tension = 0, bossPhase = 0;
+  let boxStep = 0, nextBox = 0, nextHeart = 0, nextCrackle = 0;
+  let schedTimer = null, capTimer = null, noiseBuf = null;
+  let lastMood = null;
+
+  /* 原创三拍童谣《熄炉谣》（D 羽调式 / 3 拍子）：第七小节故意漏一拍 */
+  const BEAT = 0.58;
+  const MELODY = [
+    69, 72, 74,   72, 69, 67,   69, 72, 77,   76, 74, 72,   74, 72, 69,   67, 69, null,
+    69, null, 74, 77, 76, 72,   74, 72, 69,   67, 65, null, 69, 67, 65,   62, null, null
+  ];
+  const MIDI = n => 440 * Math.pow(2, (n - 69) / 12);
+
+  const MOODS = {
+    title:    { rain: .72, fire: 0,   box: .72, drone: 0,   choir: 0,   heart: 0 },
+    gate:     { rain: 1,   fire: 0,   box: 0,   drone: 0,   choir: 0,   heart: -1 },
+    hold:     { rain: .45, fire: 0,   box: .08, drone: .12, choir: 0,   heart: -1 },
+    lock:     { rain: .42, fire: 0,   box: .05, drone: .08, choir: 0,   heart: -1 },
+    safe:     { rain: .26, fire: .85, box: .42, drone: 0,   choir: 0,   heart: -1 },
+    window:   { rain: .55, fire: .12, box: 0,   drone: 0,   choir: 0,   heart: -1 },
+    safe2:    { rain: .2,  fire: .9,  box: .34, drone: 0,   choir: 0,   heart: -1 },
+    cu:       { rain: .22, fire: 0,   box: .08, drone: .1,  choir: 0,   heart: -1 },
+    bossintro:{ rain: .2,  fire: 0,   box: 0,   drone: .6,  choir: .2,  heart: 0 },
+    boss:     { rain: 0,   fire: 0,   box: 0,   drone: .62, choir: .5,  heart: 1 },
+    bossend:  { rain: .14, fire: .3,  box: .46, drone: 0,   choir: 0,   heart: -1 },
+    quiz:     { rain: .18, fire: .45, box: .34, drone: 0,   choir: 0,   heart: -1 },
+    dawn:     { rain: .06, fire: .12, box: .6,  drone: 0,   choir: 0,   heart: -1 },
+    hook:     { rain: .92, fire: 0,   box: .55, drone: .12, choir: 0,   heart: -1 }
+  };
+
+  function now() { return ctx ? ctx.currentTime : 0; }
+  function ensure() {
+    if (ctx) return ctx;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try { ctx = new AC(); } catch (e) { return null; }
+    comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -18; comp.knee.value = 18; comp.ratio.value = 8; comp.attack.value = .004; comp.release.value = .22;
+    master = ctx.createGain(); master.gain.value = 0;
+    duck = ctx.createGain(); duck.gain.value = 1;
+    duck.connect(master); master.connect(comp); comp.connect(ctx.destination);
+    /* 2 秒白噪声缓冲 */
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    layers = {};
+    /* 雨声：白噪 → 高通 420 → 低通 5200 */
+    layers.rain = mkNoiseLayer([[['highpass', 420], ['lowpass', 4600]]], 0);
+    layers.rainF = layers.rain.filters[0] && layers.rain.filters[0][1];
+    if (layers.rainF) {
+      const lfo = ctx.createOscillator(), lg = ctx.createGain();
+      lfo.frequency.value = 0.07; lg.gain.value = 320; lfo.connect(lg); lg.connect(layers.rainF); lfo.start();
+    }
+    /* 炉火：低沉棕噪（低通 360） */
+    layers.fire = mkNoiseLayer([[['lowpass', 380]]], 0);
+    /* 低频 drone：F1 + C2 锯齿 + F2 三角 → 低通 170 */
+    (function () {
+      const g = ctx.createGain(); g.gain.value = 0;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 175; lp.Q.value = 1.2;
+      [[43.65, 'sawtooth', .5], [65.41, 'sawtooth', .26], [87.31, 'triangle', .24]].forEach(function (o) {
+        const os = ctx.createOscillator(), og = ctx.createGain(); os.type = o[1]; os.frequency.value = o[0]; og.gain.value = o[2]; os.connect(og); og.connect(lp); os.start();
+      });
+      lp.connect(g); g.connect(duck);
+      const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.11; lg.gain.value = 22; lfo.connect(lg); lg.connect(lp.frequency); lfo.start();
+      layers.drone = { bus: g };
+    })();
+    /* 幽微和声/铜管感：两个失谐三角波 → 带通 520 */
+    (function () {
+      const g = ctx.createGain(); g.gain.value = 0;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 520; bp.Q.value = 1.1;
+      [[196, .5, 'triangle'], [207.65, .42, 'triangle'], [98, .3, 'sawtooth']].forEach(function (o) {
+        const os = ctx.createOscillator(), og = ctx.createGain(); os.type = o[2]; os.frequency.value = o[0]; og.gain.value = o[1]; os.connect(og); og.connect(bp); os.start();
+      });
+      bp.connect(g); g.connect(duck);
+      const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.19; lg.gain.value = 120; lfo.connect(lg); lg.connect(bp.frequency); lfo.start();
+      layers.choir = { bus: g };
+    })();
+    /* 八音盒总线 */
+    layers.box = { bus: ctx.createGain() };
+    layers.box.bus.gain.value = 1;
+    const boxLP = ctx.createBiquadFilter(); boxLP.type = 'lowpass'; boxLP.frequency.value = 4200; boxLP.Q.value = 0.4;
+    layers.box.gain = ctx.createGain(); layers.box.gain.gain.value = 0;
+    layers.box.bus.connect(boxLP); boxLP.connect(layers.box.gain); layers.box.gain.connect(duck);
+    layers.box.f = boxLP;
+    /* 心跳总线 */
+    layers.heart = { bus: ctx.createGain() }; layers.heart.gain = ctx.createGain(); layers.heart.gain.gain.value = 0;
+    layers.heart.bus.connect(layers.heart.gain); layers.heart.gain.connect(duck);
+    layers.rain.bus.connect(duck); layers.fire.bus.connect(duck);
+    layers.rainGain = layers.rain.gain; layers.fireGain = layers.fire.gain;
+    return ctx;
+  }
+  function mkNoiseLayer(filterChains, gain) {
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+    const gainN = ctx.createGain(); gainN.gain.value = gain;
+    const filters = [];
+    (filterChains[0] || []).forEach(function (f) {
+      const bq = ctx.createBiquadFilter(); bq.type = f[0]; bq.frequency.value = f[1]; filters.push([bq, bq.frequency]);
+    });
+    /* 串联：src → 滤镜1 → 滤镜2 → 增益 */
+    let node = src;
+    filters.forEach(function (f) { node.connect(f[0]); node = f[0]; });
+    node.connect(gainN);
+    src.start();
+    return { bus: gainN, gain: gainN, filters: filters, src: src };
+  }
+  function ramp(gainNode, v, tc) {
+    if (!gainNode) return;
+    const t = now();
+    gainNode.gain.cancelScheduledValues(t);
+    gainNode.gain.setTargetAtTime(Math.max(0.0001, v), t, tc || .35);
+  }
+  function applyMood(immediate) {
+    if (!ctx || !layers || !layers.rainGain || !layers.drone || !layers.choir || !layers.box || !layers.heart) return;
+    const base = MOODS[mood] || MOODS.title;
+    const tens = Math.max(0, Math.min(5, tension));
+    const drone = Math.min(1, base.drone + (mood === 'boss' ? 0.12 + bossPhase * .07 : tens * .055));
+    const choir = Math.min(1, base.choir + Math.max(0, tens - 1) * .1);
+    const heart = (base.heart === 1 || tens >= 3) ? .9 : 0;
+    const box = base.box * (mood === 'hook' ? 1 : 1);
+    const tc = immediate ? .05 : .45;
+    ramp(layers.rainGain, base.rain, tc);
+    ramp(layers.fireGain, base.fire, tc);
+    ramp(layers.box.gain, box, tc);
+    ramp(layers.drone.bus, drone, tc);
+    ramp(layers.choir.bus, choir, tc);
+    ramp(layers.heart.gain, heart, tc);
+    layers.targets = { rain: base.rain, fire: base.fire, box: box, drone: drone, choir: choir, heart: heart };
+    lastMood = mood;
+  }
+  function midiToFreq(n) { return MIDI(n); }
+
+  /* 八音盒单音 */
+  function boxNote(n, when, dur, cents, gainMul) {
+    if (!ctx || n == null) return;
+    const f = midiToFreq(n), det = cents || 0;
+    [[1, 'sine', .075], [2.006, 'sine', .022], [4.02, 'triangle', .008], [6.05, 'sine', .003]].forEach(function (pp) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = pp[1]; o.frequency.value = f * pp[0]; o.detune.value = det + (pp[0] > 2 ? (Math.random() * 14 - 7) : 0);
+      g.gain.setValueAtTime(0.0001, when);
+      g.gain.exponentialRampToValueAtTime(pp[2] * (gainMul || 1), when + .008);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + dur * (pp[0] === 1 ? 1.9 : 0.9));
+      o.connect(g); g.connect(layers.box.bus); o.start(when); o.stop(when + dur * 2.2);
+    });
+  }
+  function scheduleTick() {
+    if (!ctx) return;
+    const t = now(), ahead = t + .16;
+    const base = MOODS[mood] || MOODS.title;
+    let boxGainTarget = 0;
+    if (layers.targets) boxGainTarget = layers.targets.box;
+    /* 八音盒 */
+    if (boxGainTarget > .01) {
+      if (nextBox < t - 1.5) nextBox = t + .05;
+      let guard = 0;
+      while (nextBox < ahead && guard++ < 8) {
+        const n = MELODY[boxStep % MELODY.length];
+        let det = 0;
+        const tense = Math.max(tension, mood === 'hook' ? 2 : 0, mood === 'boss' ? 3 : 0);
+        if (tense >= 2 && n != null) {
+          if (boxStep % 11 === 6) det = 34;
+          if (tense >= 3 && boxStep % 7 === 3) det = -26;
+          if (mood === 'hook' && (boxStep === 4 || boxStep === 13)) det = 45;
+        }
+        if (n != null) boxNote(n - (tense >= 4 && boxStep % 9 === 0 ? 12 : 0), nextBox, BEAT * .82, det, mood === 'title' ? 1.05 : .95);
+        nextBox += BEAT * (mood === 'hook' ? 1.12 : 1);
+        boxStep++;
+      }
+    } else {
+      nextBox = Math.max(nextBox, t + .15);
+    }
+    /* 心跳 */
+    let hT = (layers.targets && layers.targets.heart) || 0;
+    if (hT > .02) {
+      if (nextHeart < t - 1) nextHeart = t + .25;
+      const interval = mood === 'boss' ? (0.86 - Math.min(3, Math.max(0, parseInt(bossPhase, 10))) * .1 - (tension >= 4 ? .08 : 0)) : (tension >= 4 ? .55 : .82);
+      let guard2 = 0;
+      while (nextHeart < ahead && guard2++ < 6) { thump(nextHeart, .95); thump(nextHeart + .19, .62); nextHeart += interval; }
+    } else nextHeart = Math.max(nextHeart, t + .2);
+    /* 炉火噼啪 */
+    const fireOn = layers.targets && layers.targets.fire > .03;
+    if (fireOn && t > nextCrackle) {
+      crackle(t + Math.random() * .08, layers.targets.fire);
+      nextCrackle = t + .09 + Math.random() * .34;
+    }
+  }
+  function thump(when, amp) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(66, when); o.frequency.exponentialRampToValueAtTime(36, when + .14);
+    g.gain.setValueAtTime(0.0001, when); g.gain.exponentialRampToValueAtTime(.3 * amp, when + .014); g.gain.exponentialRampToValueAtTime(.0001, when + .26);
+    o.connect(g); g.connect(layers.heart.bus); o.start(when); o.stop(when + .3);
+    const o2 = ctx.createOscillator(), g2 = ctx.createGain();
+    o2.type = 'sine'; o2.frequency.setValueAtTime(98, when); o2.frequency.exponentialRampToValueAtTime(48, when + .07);
+    g2.gain.setValueAtTime(.0001, when); g2.gain.exponentialRampToValueAtTime(.07 * amp, when + .008); g2.gain.exponentialRampToValueAtTime(.0001, when + .1);
+    o2.connect(g2); g2.connect(layers.heart.bus); o2.start(when); o2.stop(when + .12);
+  }
+  function crackle(when, fireLevel) {
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900 + Math.random() * 2300; bp.Q.value = 2.2;
+    const g = ctx.createGain(); const dur = .02 + Math.random() * .05;
+    g.gain.setValueAtTime(0.0001, when); g.gain.exponentialRampToValueAtTime((.05 + Math.random() * .11) * fireLevel, when + .004); g.gain.exponentialRampToValueAtTime(.0001, when + dur);
+    src.connect(bp); bp.connect(g); g.connect(layers.fire.bus); src.start(when, Math.random() * 1.5, dur + .05);
+  }
+
+  /* 解锁：必须由用户手势调用 */
+  A.unlock = function () {
+    const c = ensure();
+    if (!c) return false;
+    const go = function () {
+      if (c.state === 'suspended') c.resume();
+      if (!unlocked) {
+        unlocked = true;
+        A.setVolume(vol); A.setMuted(muted);
+        applyMood(true);
+        nextBox = c.currentTime + .2;
+        if (!schedTimer) schedTimer = setInterval(scheduleTick, 70);
+      }
+    };
+    go();
+    return true;
+  };
+  A.isUnlocked = function () { return !!ctx && unlocked; };
+  A.setMuted = function (m) {
+    muted = !!m;
+    if (master && ctx) { const t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(muted ? 0.0001 : Math.max(0.0001, vol * .9), t, .05); }
+    return muted;
+  };
+  A.isMuted = function () { return muted; };
+  A.setVolume = function (v) {
+    vol = Math.max(0, Math.min(1, Number(v) || 0));
+    if (master && ctx && !muted) { const t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(vol * .9, t, .05); }
+    return vol;
+  };
+  A.getVolume = function () { return vol; };
+  A.hasMood = function (m) { return !!MOODS[m]; };
+  A.setMood = function (m, opts) {
+    opts = opts || {};
+    if (!MOODS[m]) m = 'title';
+    mood = m;
+    if (opts.tension !== undefined) tension = Number(opts.tension) || 0;
+    if (opts.phase !== undefined) bossPhase = Number(opts.phase) || 0;
+    applyMood(false);
+  };
+  A.setTension = function (n) { tension = Number(n) || 0; applyMood(false); };
+  A.setPhase = function (n) { bossPhase = Number(n) || 0; applyMood(false); };
+  A.cap = function (text) {
+    const el = document.getElementById('soundcap'); if (!el) return;
+    if (!text) { el.classList.remove('on'); return; }
+    el.textContent = text; el.classList.add('on');
+    clearTimeout(capTimer); capTimer = setTimeout(function () { el.classList.remove('on'); }, 4200);
+  };
+  A.silence = function (ms) {
+    if (!ctx || !duck) return;
+    const t = ctx.currentTime, sec = Math.max(.05, (ms || 600) / 1000);
+    duck.gain.cancelScheduledValues(t);
+    duck.gain.setValueAtTime(duck.gain.value, t);
+    duck.gain.linearRampToValueAtTime(.0001, t + .025);
+    duck.gain.setValueAtTime(.0001, t + sec);
+    duck.gain.linearRampToValueAtTime(1, t + sec + .5);
+  };
+
+  /* ───────── 一次性音效 ───────── */
+  function noise(when, dur, type, f0, f1, gain, Q) {
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+    const flt = ctx.createBiquadFilter(); flt.type = type || 'bandpass'; flt.frequency.setValueAtTime(f0, when);
+    if (f1 && f1 !== f0) flt.frequency.exponentialRampToValueAtTime(Math.max(20, f1), when + dur);
+    flt.Q.value = Q || 1;
+    const g = ctx.createGain(); g.gain.setValueAtTime(.0001, when); g.gain.exponentialRampToValueAtTime(gain, when + Math.min(.04, dur * .2)); g.gain.exponentialRampToValueAtTime(.0001, when + dur);
+    src.connect(flt); flt.connect(g); g.connect(duck); src.start(when, Math.random() * 1.2, dur + .05);
+  }
+  function tone(when, type, f0, f1, dur, gain, dest) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f0, when);
+    if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), when + dur);
+    g.gain.setValueAtTime(.0001, when); g.gain.exponentialRampToValueAtTime(gain, when + Math.min(.03, dur * .15)); g.gain.exponentialRampToValueAtTime(.0001, when + dur);
+    o.connect(g); g.connect(dest || duck); o.start(when); o.stop(when + dur + .05);
+  }
+  A.sfx = function (name, opt) {
+    if (!ctx || !unlocked) return false;
+    opt = opt || {};
+    const t = ctx.currentTime + .01;
+    switch (name) {
+      case 'ui': tone(t, 'triangle', 520, 380, .09, .07); noise(t, .04, 'highpass', 2000, 2000, .02); break;
+      case 'page': noise(t, .28, 'highpass', 2600, 1700, .07, .7); noise(t + .1, .2, 'bandpass', 1200, 800, .05, 1.2); break;
+      case 'knock': for (let i = 0; i < 3; i++) { tone(t + i * .34, 'sine', 120, 62, .22, .2); noise(t + i * .34, .06, 'lowpass', 380, 220, .12); } break;
+      case 'lowknock': for (let i = 0; i < 3; i++) { tone(t + i * .42, 'sine', 78, 44, .34, .24); noise(t + i * .42, .08, 'lowpass', 240, 160, .12); } break;
+      case 'scratch': noise(t, 1.1, 'bandpass', 1500, 750, .13, 5); tone(t, 'sawtooth', 150, 92, 1.1, .035); noise(t + .18, .8, 'highpass', 3200, 2400, .04, 2); break;
+      case 'pour': noise(t, .65, 'bandpass', 850, 2500, .11, 2.2); tone(t, 'sine', 720, 480, .3, .03); break;
+      case 'spray': noise(t, .38, 'highpass', 3200, 1900, .12, 1.4); tone(t, 'triangle', 260, 180, .07, .06); break;
+      case 'fizz': noise(t, 1.25, 'bandpass', 2600, 4200, .065, 1.2); for (let i = 0; i < 16; i++) tone(t + Math.random() * 1.05, 'sine', 700 + Math.random() * 1600, 1000 + Math.random() * 1800, .06, .022); break;
+      case 'bubble': for (let i = 0; i < 7; i++) tone(t + i * .07, 'sine', 500 + Math.random() * 500, 900 + Math.random() * 700, .07, .045); break;
+      case 'wrong': tone(t, 'sine', 150, 92, .28, .22); tone(t + .02, 'sawtooth', 196, 185, .22, .04); noise(t, .09, 'lowpass', 420, 220, .1); break;
+      case 'thud': tone(t, 'sine', 96, 58, .24, .15); noise(t, .07, 'lowpass', 360, 200, .06); break;
+      case 'chime': [74, 77, 81, 86].forEach(function (n, i) { boxNote(n + 12, t + i * .12, .55, 0, 1.3); }); noise(t, .5, 'highpass', 6200, 7200, .022); break;
+      case 'warm': [62, 69, 74, 78].forEach(function (n, i) { boxNote(n, t + i * .09, .7, 0, 1.0); }); break;
+      case 'spark': [81, 86].forEach(function (n, i) { boxNote(n, t + i * .1, .4, 8, 1.1); }); break;
+      case 'sting': noise(t, .22, 'highpass', 4200, 1800, .12, 1); [1200, 1450, 1720].forEach(function (f) { tone(t, 'sawtooth', f, f * .55, .36, .03); }); tone(t, 'sine', 86, 45, .5, .3); break;
+      case 'boom': tone(t, 'sine', 86, 30, .8, .55); noise(t, .5, 'lowpass', 280, 90, .32); break;
+      case 'scare':
+        noise(t, .38, 'highpass', 2800, 900, .2, .8);
+        [880, 1320, 1760].forEach(function (f) { tone(t, 'sawtooth', f, f * .32, .55, .045); });
+        tone(t, 'sine', 96, 28, 1.05, .62); noise(t, .7, 'lowpass', 620, 90, .35);
+        noise(t + .03, .5, 'bandpass', 2200, 600, .13, 4);
+        break;
+      case 'phase':
+        tone(t, 'sawtooth', 43, 43, 1.7, .13); tone(t, 'sawtooth', 65, 65, 1.7, .08); tone(t, 'triangle', 131, 98, 1.4, .09);
+        noise(t, 1.5, 'lowpass', 360, 110, .12); noise(t + .15, .8, 'bandpass', 2400, 700, .06, 3);
+        break;
+      case 'hitAcid': noise(t, .9, 'bandpass', 2400, 3600, .1, 1.5); for (let i = 0; i < 12; i++) tone(t + Math.random() * .7, 'sine', 600 + Math.random() * 1300, 900 + Math.random() * 1800, .07, .035); tone(t, 'sine', 96, 48, .45, .3); break;
+      case 'hitCopper': tone(t, 'triangle', 300, 190, .5, .12); noise(t, .5, 'bandpass', 1100, 520, .09, 3); tone(t + .05, 'sine', 84, 46, .5, .26); for (let i = 0; i < 6; i++) tone(t + i * .06, 'sine', 380 + i * 42, 280 + i * 30, .25, .05); break;
+      case 'hitIron': noise(t, .8, 'bandpass', 1300, 520, .13, 2.4); tone(t, 'sine', 110, 48, .6, .32); [196, 247, 294].forEach(function (f, i) { tone(t + .08 + i * .07, 'triangle', f, f * .66, .5, .06); }); break;
+      case 'hurt': tone(t, 'sine', 90, 38, .55, .4); noise(t, .35, 'lowpass', 420, 160, .16); [196, 185].forEach(function (f) { tone(t, 'sawtooth', f, f * .9, .3, .035); }); break;
+      case 'lampOut': noise(t, .55, 'lowpass', 1400, 120, .16); tone(t, 'sine', 240, 50, .6, .14); A.silence(900); break;
+      case 'lampOn': noise(t, .5, 'bandpass', 300, 1800, .09, 1.2); [62, 69, 74].forEach(function (n, i) { boxNote(n, t + .15 + i * .1, .6, 0, 1); }); break;
+      case 'whisper': noise(t, 1.2, 'bandpass', 900, 1500, .05, 5); noise(t + .25, .9, 'bandpass', 1600, 800, .035, 6); break;
+      case 'dawn': [50, 57, 62, 66, 69].forEach(function (n, i) { boxNote(n + 12, t + i * .18, .8, 0, .9); }); noise(t, 2.2, 'bandpass', 500, 1800, .035, 1.5); break;
+      case 'thunder': noise(t, 2.2, 'lowpass', 140, 60, .24); tone(t, 'sine', 52, 30, 1.8, .18); break;
+      case 'bell': [820, 1230, 1640, 2460].forEach(function (f, i) { tone(t, 'sine', f, f * .995, 1.6 - i * .2, .05 / (i + 1)); }); break;
+      default: tone(t, 'triangle', 440, 360, .08, .05);
+    }
+    return true;
+  };
+  A.state = function () {
+    return { ctx: ctx ? ctx.state : 'none', unlocked: unlocked, muted: muted, vol: vol, mood: mood, tension: tension, bossPhase: bossPhase, targets: layers && layers.targets, boxStep: boxStep };
+  };
+  A.melody = MELODY;
+  A.BEAT = BEAT;
+})();

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#030607">
+<title>元素炼金屋 · 第一夜：生锈的守门人（恐怖试玩章）</title>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/scenes.css">
+</head>
+<body>
+<div id="app" data-scene="title">
+
+  <div id="atmo" aria-hidden="true">
+    <div class="vg"></div>
+    <div class="rain"></div>
+    <div class="rain r2"></div>
+    <div class="fog"></div>
+    <div class="grain"></div>
+  </div>
+
+  <header id="hud"></header>
+
+  <div id="soundcap" role="status" aria-live="polite"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <main id="scene" aria-live="polite"></main>
+
+  <!-- 对话 -->
+  <div id="dlg" role="button" tabindex="0" aria-label="对话，点击或按回车继续">
+    <div class="dlg-who" data-who="旁白">
+      <span class="dg-name">旁白</span>
+      <span class="dg-sub" style="display:none"></span>
+    </div>
+    <div class="dlg-text"></div>
+    <div class="dlg-foot">
+      <span class="dlg-next">点击继续</span>
+      <span class="dlg-idx"></span>
+    </div>
+  </div>
+
+  <!-- 细看浮层 -->
+  <div id="inspect" aria-hidden="true"></div>
+
+  <!-- 炼金手记 -->
+  <div id="bookScrim"></div>
+  <aside id="book" aria-hidden="true" aria-label="炼金手记">
+    <div class="book-head">
+      <div>
+        <div class="book-kicker">林昭的炼金手记</div>
+        <h2>铜锈巷夜记</h2>
+      </div>
+      <button class="book-close" id="bookClose" type="button" aria-label="合上手记">×</button>
+    </div>
+    <div class="book-tabs">
+      <button class="book-tab on" data-tab="note" type="button">手记 <span id="tabNoteN">0</span></button>
+      <button class="book-tab" data-tab="rule" type="button">夜规 <span id="tabRuleN">4</span></button>
+      <button class="book-tab" data-tab="clue" type="button">线索 <span id="tabClueN">0</span></button>
+    </div>
+    <div class="book-body" id="bookBody"></div>
+    <div class="book-foot"><span id="bookFootL">现象 · 方程式 · 一句话，都记在这里</span><span>进度自动存在本机</span></div>
+  </aside>
+
+  <!-- 通用确认框 -->
+  <div id="modal" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 id="modalTitle"></h3>
+      <p id="modalText"></p>
+      <div class="modal-actions" id="modalActions"></div>
+    </div>
+  </div>
+
+  <!-- 过场层 -->
+  <div id="flash" aria-hidden="true"></div>
+  <div id="scare" aria-hidden="true"></div>
+
+  <noscript>
+    <div style="position:fixed;inset:0;z-index:999;background:#030607;color:#efe4cc;padding:40px;font-family:sans-serif;line-height:1.9">
+      这个恐怖试玩章需要开启 JavaScript 才能点灯。<br>请允许本页运行脚本后刷新。
+    </div>
+  </noscript>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/art-scenes.js"></script>
+<script src="js/art-rooms.js"></script>
+<script src="js/art-final.js"></script>
+<script src="js/art-boss.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

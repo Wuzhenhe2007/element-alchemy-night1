@@ -1,0 +1,330 @@
+/* 恐怖试玩章 · 通用层：HUD、对话、细看、手记、弹窗、闪光与惊吓 */
+(function () {
+  const H = window.HORROR = window.HORROR || {};
+  const A = H.art;
+  const U = H.ui = {};
+  const doc = document;
+  const $ = function (s, r) { return (r || doc).querySelector(s); };
+  const $$ = function (s, r) { return Array.prototype.slice.call((r || doc).querySelectorAll(s)); };
+  U.$ = $; U.$$ = $$;
+  U.stateRef = function () { return null; };
+  U.bookTab = 'note';
+
+  function icon(name) { return A.icon(name); }
+  U.icon = icon;
+
+  /* ───────── HUD ───────── */
+  U.initShell = function () {
+    const hud = $('#hud');
+    hud.innerHTML =
+      '<div class="hud-left"><span class="hud-night">第一夜</span><span class="hud-title">生锈的守门人</span></div>' +
+      '<div class="hud-right">' +
+        '<button class="hud-btn" id="btnBook" type="button" aria-label="打开炼金手记">' + icon('note') + '<span>手记</span><span id="noteCount">0</span></button>' +
+        '<button class="hud-btn" id="btnFlash" type="button" aria-label="切换闪烁强度" title="弱闪模式：减少强闪与震动">' + icon('eye') + '<span>弱闪</span></button>' +
+        '<div class="hud-vol">' +
+          '<button class="hud-btn" id="btnMute" type="button" aria-label="静音" title="静音 / 恢复" style="height:26px;padding:0 4px;border:0;background:none">' + icon('sound') + '</button>' +
+          '<input id="volRange" type="range" min="0" max="100" step="1" value="70" aria-label="音量">' +
+        '</div>' +
+        '<button class="hud-btn" id="btnRestart" type="button" aria-label="重新开始这一夜">' + icon('rewind') + '<span>重开</span></button>' +
+      '</div>';
+
+    /* 对话点击继续 */
+    $('#dlg').addEventListener('click', function () { U.advance(); });
+
+    /* 手记 */
+    $('#btnBook').addEventListener('click', function () {
+      if ($('#book').classList.contains('on')) U.closeBook(); else U.openBook();
+    });
+    $('#bookClose').addEventListener('click', function () { U.closeBook(); });
+    $('#bookScrim').addEventListener('click', function () { U.closeBook(); });
+    $$('.book-tab').forEach(function (b) {
+      b.addEventListener('click', function () {
+        U.bookTab = b.getAttribute('data-tab');
+        $$('.book-tab').forEach(function (x) { x.classList.toggle('on', x === b); });
+        U.renderBook();
+        H.audio.sfx('page');
+      });
+    });
+
+    /* 细看浮层：关闭按钮 / 点背景 */
+    $('#inspect').addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('.inspect-close')) { U.closeInspect(); return; }
+      if (e.target.id === 'inspect') U.closeInspect();
+    });
+
+    /* 弹窗按钮 */
+    $('#modalActions').addEventListener('click', function (e) {
+      const b = e.target.closest && e.target.closest('button[data-act]');
+      if (!b) return;
+      const cb = U._modalCb; U.closeModal();
+      if (b.getAttribute('data-act') === 'ok' && cb && cb.onOk) cb.onOk();
+      if (cb && cb.onCancel) cb.onCancel();
+    });
+
+    /* 键盘：回车/空格推进对话，Esc 关浮层 */
+    doc.addEventListener('keydown', function (e) {
+      const modalOpen = $('#modal').classList.contains('on');
+      if (e.key === 'Escape') {
+        if (modalOpen) { U.closeModal(); return; }
+        if ($('#book').classList.contains('on')) { U.closeBook(); return; }
+        if ($('#inspect').classList.contains('on')) { U.closeInspect(); return; }
+        return;
+      }
+      if (modalOpen) return;
+      if ($('#book').classList.contains('on')) return;
+      if (dlgState && (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar')) {
+        /* 若焦点在按钮上，空格仍让按钮自己响应 */
+        const ae = doc.activeElement;
+        if (ae && ae.tagName === 'BUTTON' && e.key === ' ' && !$('#dlg').contains(ae)) return;
+        e.preventDefault();
+        U.advance();
+      }
+    });
+  };
+
+  U.syncHud = function () {
+    const S = U.stateRef();
+    if (!S) return;
+    const nc = $('#noteCount'); if (nc) nc.textContent = S.notes.length;
+    const bf = $('#btnFlash'); if (bf) bf.classList.toggle('on', !!S.settings.flash);
+    const bm = $('#btnMute'); if (bm) { bm.innerHTML = icon(S.settings.muted ? 'mute' : 'sound'); bm.setAttribute('aria-pressed', S.settings.muted ? 'true' : 'false'); }
+    const vr = $('#volRange'); if (vr) vr.value = Math.round(S.settings.vol * 100);
+    const app = $('#app'); app.classList.toggle('reduce-flash', !S.settings.flash);
+  };
+
+  U.markNewNote = function () {
+    const b = $('#btnBook'); if (b) b.classList.add('has-new');
+  };
+
+  /* ───────── toast ───────── */
+  let toastT = null;
+  U.toast = function (text, ms) {
+    const t = $('#toast'); if (!t) return;
+    t.innerHTML = text; t.classList.add('on');
+    clearTimeout(toastT);
+    toastT = setTimeout(function () { t.classList.remove('on'); }, ms || 2300);
+  };
+
+  /* ───────── 闪光 / 震动 / 惊吓 ───────── */
+  U.flash = function (kind) {
+    const f = $('#flash'); if (!f) return;
+    f.className = ''; void f.offsetWidth; f.className = 'on-' + like(kind);
+  };
+  function like(k) {
+    if (k === 'acid' || k === 'teal' || k === 'patina') return 'teal';
+    if (k === 'red' || k === 'blood') return 'red';
+    if (k === 'dark') return 'dark';
+    return 'amber';
+  }
+  U.flashFor = function (fx) {
+    if (fx === 'acid') U.flash('teal');
+    else if (fx === 'copper') U.flash('amber');
+    else if (fx === 'iron') U.flash('red');
+    else U.flash('amber');
+  };
+  U.shake = function (sel, cls) {
+    let el = typeof sel === 'string' ? $(sel) : sel; if (!el) return;
+    /* .scene 自带入场动画，震它的画面层，避免震完重播入场淡入 */
+    if (el.classList.contains('scene')) { const inner = el.querySelector('.scene-art'); if (inner) el = inner; }
+    const c = cls || 'shake-hard';
+    el.classList.remove(c); void el.offsetWidth; el.classList.add(c);
+    setTimeout(function () { el.classList.remove(c); }, 620);
+  };
+
+  let scareT = null;
+  U.scare = function (ms) {
+    const sc = $('#scare'); if (!sc) return;
+    sc.innerHTML = A.scare();
+    sc.classList.remove('on'); void sc.offsetWidth; sc.classList.add('on');
+    clearTimeout(scareT);
+    scareT = setTimeout(function () {
+      sc.classList.remove('on');
+      setTimeout(function () { if (!sc.classList.contains('on')) sc.innerHTML = ''; }, 420);
+    }, ms || 1400);
+  };
+
+  /* ───────── 弹窗 ───────── */
+  U.modal = function (o) {
+    U._modalCb = o || {};
+    $('#modalTitle').textContent = o.title || '';
+    $('#modalText').innerHTML = o.text || '';
+    const acts = $('#modalActions');
+    acts.innerHTML =
+      (o.cancel ? '<button class="btn ghost" type="button" data-act="cancel">' + o.cancel + '</button>' : '') +
+      '<button class="btn ' + (o.danger ? 'danger' : 'primary') + '" type="button" data-act="ok">' + (o.ok || '好') + '</button>';
+    $('#modal').classList.add('on');
+    const okb = acts.querySelector('[data-act="ok"]'); if (okb) okb.focus();
+  };
+  U.closeModal = function () { $('#modal').classList.remove('on'); U._modalCb = null; };
+
+  /* ───────── 细看浮层 ───────── */
+  U.showInspect = function (html) {
+    const el = $('#inspect');
+    el.innerHTML = html;
+    el.classList.add('on'); el.setAttribute('aria-hidden', 'false');
+  };
+  U.closeInspect = function () {
+    const el = $('#inspect');
+    if (!el.classList.contains('on')) return;
+    el.classList.remove('on'); el.setAttribute('aria-hidden', 'true'); el.innerHTML = '';
+    if (U.onInspectClose) { const f = U.onInspectClose; U.onInspectClose = null; f(); }
+  };
+
+  /* ───────── 场景切换 ───────── */
+  U.setScene = function (name, html, endAttr) {
+    const app = $('#app');
+    app.setAttribute('data-scene', name);
+    if (endAttr) app.setAttribute('data-end', endAttr); else app.removeAttribute('data-end');
+    $('#scene').innerHTML = html;
+  };
+  U.setEnd = function (v) {
+    const app = $('#app');
+    if (v) app.setAttribute('data-end', v); else app.removeAttribute('data-end');
+  };
+
+  /* ───────── 对话 ───────── */
+  let dlgState = null;
+  U.dlgOn = function () { return !!dlgState; };
+  U.closeDlg = function () {
+    dlgState = null;
+    const d = $('#dlg'); if (d) d.classList.remove('on');
+  };
+  U.advance = function () {
+    if (!dlgState) return;
+    dlgState.next();
+  };
+
+  const FX = {
+    rain: function () { H.audio.setTension(1); },
+    lowknock: function () { H.audio.sfx('lowknock'); },
+    knock: function () { H.audio.sfx('knock'); },
+    rustCreep: function () { H.audio.sfx('scratch'); U.shake('#scene .scene', 'shake-soft'); },
+    warm: function () { H.audio.sfx('warm'); U.flash('amber'); },
+    calm: function () { H.audio.setTension(1); },
+    silence: function () { H.audio.silence(1600); },
+    tension3: function () { H.audio.setTension(3); },
+    bossEnter: function () { U.shake('#scene .scene'); },
+    bossEye: function () { H.audio.sfx('scare'); U.scare(1350); U.flash('red'); },
+    pageGlow: function () { H.audio.sfx('whisper'); U.flash('amber'); },
+    lamps: function () { H.audio.sfx('chime'); U.flash('amber'); },
+    window: function () { H.audio.sfx('knock'); },
+    stare: function () { H.audio.setTension(3); H.audio.sfx('whisper'); },
+    melt: function () { H.audio.sfx('whisper'); U.flash('teal'); },
+    quiz: function () { H.audio.sfx('bell'); },
+    dawn: function () { H.audio.sfx('dawn'); U.flash('amber'); },
+    hookNight: function () { H.audio.sfx('bell'); },
+    note: function () { H.audio.sfx('page'); },
+    quiet: function () {}
+  };
+
+  /* lines: [{who,sub,text,fx,mood,tension,cap}], opts: {onLine(line,i), onDone?} */
+  U.say = function (lines, done, opts) {
+    opts = opts || {};
+    if (!lines || !lines.length) { if (done) done(); return; }
+    let i = 0;
+    const dlg = $('#dlg');
+    const whoEl = $('.dlg-who', dlg), nameEl = $('.dg-name', dlg), subEl = $('.dg-sub', dlg);
+    const textEl = $('.dlg-text', dlg), idxEl = $('.dlg-idx', dlg);
+    const st = { lines: lines, done: done, opts: opts, active: true };
+    st.next = function () {
+      i++;
+      if (i >= lines.length) {
+        st.active = false; dlgState = null; dlg.classList.remove('on');
+        if (done) done();
+      } else show();
+    };
+    function show() {
+      const l = lines[i];
+      const who = l.who || '旁白';
+      dlg.setAttribute('data-who', who);
+      whoEl.setAttribute('data-who', who);
+      nameEl.textContent = who;
+      subEl.textContent = l.sub || '';
+      subEl.style.display = l.sub ? '' : 'none';
+      textEl.textContent = l.text;
+      textEl.style.animation = 'none'; void textEl.offsetWidth; textEl.style.animation = '';
+      idxEl.textContent = (i + 1) + ' / ' + lines.length;
+      if (l.fx && FX[l.fx]) FX[l.fx]();
+      if (l.mood && H.audio.hasMood && H.audio.hasMood(l.mood)) {
+        H.audio.setMood(l.mood, l.tension !== undefined ? { tension: l.tension } : undefined);
+      } else {
+        if (l.tension !== undefined) H.audio.setTension(l.tension);
+        if (l.mood === 'alert') H.audio.setTension(2);
+        else if (l.mood === 'shock') H.audio.setTension(3);
+      }
+      if (l.cap) H.audio.cap(l.cap);
+      if (opts.onLine) { try { opts.onLine(l, i); } catch (err) { /* 回调不影响对话 */ } }
+    }
+    dlgState = st;
+    dlg.classList.add('on');
+    show();
+  };
+
+  /* ───────── 炼金手记 ───────── */
+  U.openBook = function (tab) {
+    if (tab) U.bookTab = tab;
+    $$('.book-tab').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-tab') === U.bookTab); });
+    U.renderBook();
+    $('#book').classList.add('on'); $('#book').setAttribute('aria-hidden', 'false');
+    $('#bookScrim').classList.add('on');
+    const b = $('#btnBook'); if (b) b.classList.remove('has-new');
+    H.audio.sfx('page');
+  };
+  U.closeBook = function () {
+    $('#book').classList.remove('on'); $('#book').setAttribute('aria-hidden', 'true');
+    $('#bookScrim').classList.remove('on');
+  };
+  U.renderBook = function () {
+    const S = U.stateRef(); if (!S) return;
+    const D = H.data;
+    const body = $('#bookBody'); if (!body) return;
+    let html = '';
+    if (U.bookTab === 'note') {
+      $('#bookFootL').textContent = '现象 · 方程式 · 一句话，都记在这里';
+      if (!S.notes.length) {
+        html = '<div class="book-empty">手记还是白的。<br>去巷口看看，去实验台亲手做一遍——现象和方程式，会自己落到纸上。</div>';
+      } else {
+        html += '<div class="book-section-title">亲手写下的反应 · ' + S.notes.length + ' / ' + Object.keys(D.notes).length + '</div>';
+        S.notes.forEach(function (k) {
+          const n = D.notes[k]; if (!n) return;
+          html += '<article class="note-card">' +
+            '<div class="note-head"><span class="nicon">' + icon(n.icon) + '</span><h4>' + n.title + '</h4><span class="note-tag">' + n.tag + '</span></div>' +
+            '<p>' + n.b + '</p>' +
+            '<div class="note-eq">' + n.eq + '</div>' +
+            '<details><summary>给高一的你</summary><p>' + n.a + '</p></details>' +
+            '</article>';
+        });
+      }
+    } else if (U.bookTab === 'rule') {
+      $('#bookFootL').textContent = '夜规会改。被吓过一次，才记得住。';
+      if (S.clues.indexOf('c_rule') < 0) {
+        html = '<div class="book-empty">还没抄下夜规。<br>檐柱上钉着一块被雨泡黑的木牌。</div>';
+      } else {
+        html += '<div class="book-section-title">《铜锈巷夜规》· 抄本</div>';
+        ['lamp', 'lock', 'paper', 'mirror'].forEach(function (id) {
+          const r = D.rules[id];
+          html += '<div class="rule-note"><span class="rn">' + r.n + '</span><h4>' + r.title + '</h4><p>' + r.text + '</p></div>';
+        });
+        if (S.ruleRev) {
+          const rv = D.ruleRev;
+          html += '<div class="rule-note rev"><span class="rn">改</span><h4>' + rv.title + '</h4><p>' + rv.b + '</p></div>';
+        }
+      }
+    } else {
+      $('#bookFootL').textContent = '线索会自己拼起来。';
+      html += '<div class="book-section-title">巷子里捡到的线索 · ' + S.clues.length + ' / ' + D.clueOrder.length + '</div>';
+      D.clueOrder.forEach(function (id) {
+        if (S.clues.indexOf(id) >= 0) {
+          html += '<div class="clue-item"><span class="ci">' + icon('check') + '</span><span>' + D.clues[id] + '</span></div>';
+        } else {
+          html += '<div class="clue-item unknown"><span class="ci">' + icon('hint') + '</span><span>还没发现</span></div>';
+        }
+      });
+    }
+    body.innerHTML = html;
+    const tn = $('#tabNoteN'), tr = $('#tabRuleN'), tc = $('#tabClueN');
+    if (tn) tn.textContent = S.notes.length;
+    if (tr) tr.textContent = 4 + (S.ruleRev ? 1 : 0);
+    if (tc) tc.textContent = S.clues.length;
+  };
+})();
