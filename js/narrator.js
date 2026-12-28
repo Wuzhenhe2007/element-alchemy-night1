@@ -1,5 +1,5 @@
 /* 元素炼金屋 · 恐怖旁白播放器（H.narr）
- * - 音频文件：audio/narr/<12位hash>.mp3（由 tests/narrator/tts_batch.py 离线合成：zh-CN-YunjianNeural 降调/慢速/双声层/冷暗混响/气声）
+ * - 音频文件：audio/narr/<12位hash>.mp3（v2 由 tests/narrator/tts_batch_v2.py 离线合成：zh-CN-YunxiNeural 慢速低声 + 耳语化声码 + 不规则抖动/拖停顿 + 贴耳错位呼应 + 灵堂长混响）
  * - 清单：window.NARR_MANIFEST（js/narr-manifest.js）。不在清单里 / 加载失败 / 浏览器不支持 → 静默降级，只留字幕，不报错。
  * - 首次用户手势（H.narr.unlock）后才启动；切句先 stop 再播；静音 / 关闭 / 音量联动 H.audio。
  */

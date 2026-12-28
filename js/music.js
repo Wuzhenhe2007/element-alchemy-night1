@@ -9,7 +9,7 @@
 (function () {
   const H = window.HORROR = window.HORROR || {};
   const M = H.music = {};
-  const VER = 'night1-20270102-c17';
+  const VER = 'night1-20270102-c18';
   const BASE = 'audio/bgm/';
   const tracks = Object.create(null);
   const ENDS = { return: 'end_return', burn: 'end_burn', hidden: 'end_hidden' };
