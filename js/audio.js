@@ -5,6 +5,8 @@
   let ctx = null, master = null, comp = null, duck = null;
   let layers = null, unlocked = false, muted = false, vol = 0.8;
   let mood = 'title', tension = 0, bossPhase = 0, bedScale = 1;
+  /* 声部平衡：雨/风退到背景，炉火次之；不缩放 master 或音效 */
+  const RAIN_SCALE = 0.12, FIRE_SCALE = 0.72;
   let boxStep = 0, nextBox = 0, nextHeart = 0, nextCrackle = 0;
   let schedTimer = null, capTimer = null, noiseBuf = null;
   let lastMood = null;
@@ -99,15 +101,21 @@
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     layers = {};
-    /* 雨声：白噪 → 高通 420 → 低通 5200 */
-    layers.rain = mkNoiseLayer([[['highpass', 420], ['lowpass', 4600]]], 0);
-    layers.rainF = layers.rain.filters[0] && layers.rain.filters[0][1];
+    /* 雨声：白噪 → 高通 520（去闷）→ 低通 2400（去刺耳嘶声）；低通轻微起伏模拟阵雨，不做高通抽吸 */
+    layers.rain = mkNoiseLayer([[['highpass', 520], ['lowpass', 2400]]], 0);
+    /* 轻微阵雨起伏：±10% 慢速音量波动，不忽大忽小 */
+    layers.rainSwell = ctx.createGain(); layers.rainSwell.gain.value = 0.9;
+    {
+      const lfo = ctx.createOscillator(), lg = ctx.createGain();
+      lfo.frequency.value = 0.053; lg.gain.value = 0.1; lfo.connect(lg); lg.connect(layers.rainSwell.gain); lfo.start();
+    }
+    layers.rainF = layers.rain.filters[1] && layers.rain.filters[1][1];
     if (layers.rainF) {
       const lfo = ctx.createOscillator(), lg = ctx.createGain();
-      lfo.frequency.value = 0.07; lg.gain.value = 320; lfo.connect(lg); lg.connect(layers.rainF); lfo.start();
+      lfo.frequency.value = 0.041; lg.gain.value = 160; lfo.connect(lg); lg.connect(layers.rainF); lfo.start();
     }
-    /* 炉火：低沉棕噪（低通 360） */
-    layers.fire = mkNoiseLayer([[['lowpass', 380]]], 0);
+    /* 炉火：低沉棕噪（低通 320），在安全锚中作暖底不抢配乐 */
+    layers.fire = mkNoiseLayer([[['lowpass', 320]]], 0);
     /* 低频 drone：F1 + C2 锯齿 + F2 三角 → 低通 170 */
     (function () {
       const g = ctx.createGain(); g.gain.value = 0;
@@ -140,7 +148,7 @@
     /* 心跳总线 */
     layers.heart = { bus: ctx.createGain() }; layers.heart.gain = ctx.createGain(); layers.heart.gain.gain.value = 0;
     layers.heart.bus.connect(layers.heart.gain); layers.heart.gain.connect(duck);
-    layers.rain.bus.connect(duck); layers.fire.bus.connect(duck);
+    layers.rain.bus.connect(layers.rainSwell); layers.rainSwell.connect(duck); layers.fire.bus.connect(duck);
     layers.rainGain = layers.rain.gain; layers.fireGain = layers.fire.gain;
     return ctx;
   }
@@ -174,13 +182,13 @@
     const heart = (base.heart === 1 || tens >= 3) ? .9 : 0;
     const box = base.box * bedScale;
     const tc = immediate ? .05 : .45;
-    ramp(layers.rainGain, base.rain, tc);
-    ramp(layers.fireGain, base.fire, tc);
+    ramp(layers.rainGain, base.rain * RAIN_SCALE, tc);
+    ramp(layers.fireGain, base.fire * FIRE_SCALE, tc);
     ramp(layers.box.gain, box, tc);
     ramp(layers.drone.bus, drone * bedScale, tc);
     ramp(layers.choir.bus, choir * bedScale, tc);
     ramp(layers.heart.gain, heart * bedScale, tc);
-    layers.targets = { rain: base.rain, fire: base.fire, box: box, drone: drone * bedScale, choir: choir * bedScale, heart: heart * bedScale };
+    layers.targets = { rain: base.rain * RAIN_SCALE, fire: base.fire * FIRE_SCALE, box: box, drone: drone * bedScale, choir: choir * bedScale, heart: heart * bedScale };
     lastMood = mood;
   }
   function midiToFreq(n) { return MIDI(n); }
@@ -272,7 +280,7 @@
       while (nextHeart < ahead && guard2++ < 6) { thump(nextHeart, .95); thump(nextHeart + .19, .62); nextHeart += interval; }
     } else nextHeart = Math.max(nextHeart, t + .2);
     /* 炉火噼啪 */
-    const fireOn = layers.targets && layers.targets.fire > .03;
+    const fireOn = layers.targets && layers.targets.fire > .02;
     if (fireOn && t > nextCrackle) {
       crackle(t + Math.random() * .08, layers.targets.fire);
       nextCrackle = t + .09 + Math.random() * .34;
@@ -292,7 +300,7 @@
     const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900 + Math.random() * 2300; bp.Q.value = 2.2;
     const g = ctx.createGain(); const dur = .02 + Math.random() * .05;
-    g.gain.setValueAtTime(0.0001, when); g.gain.exponentialRampToValueAtTime((.05 + Math.random() * .11) * fireLevel, when + .004); g.gain.exponentialRampToValueAtTime(.0001, when + dur);
+    g.gain.setValueAtTime(0.0001, when); g.gain.exponentialRampToValueAtTime((.05 + Math.random() * .11) * fireLevel * .85, when + .004); g.gain.exponentialRampToValueAtTime(.0001, when + dur);
     src.connect(bp); bp.connect(g); g.connect(layers.fire.bus); src.start(when, Math.random() * 1.5, dur + .05);
   }
 
@@ -348,6 +356,7 @@
   A.getVolume = function () { return vol; };
   A.hasMood = function (m) { return !!MOODS[m]; };
   A.ctxState = function () { return ctx ? ctx.state : ''; };
+  A.currentTime = function () { return now(); };
   /* 独立 BGM 层启用时，把程序化乐句层压低避免叠奏浑浊；保留雨/火/全部音效 */
   A.setBedScale = function (k) {
     bedScale = Math.max(0, Math.min(1, Number(k)));
@@ -500,6 +509,39 @@
   };
   A.state = function () {
     return { ctx: ctx ? ctx.state : 'none', unlocked: unlocked, muted: muted, vol: vol, mood: mood, tension: tension, bossPhase: bossPhase, targets: layers && layers.targets, boxStep: boxStep };
+  };
+  /* 只读分轨能量探针：挂接 AnalyserNode 抽头，不改变任何声音走向；用于声部平衡实测 */
+  let probes = null;
+  function tap(node) {
+    const an = ctx.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0;
+    node.connect(an);
+    /* 挂一个静音出口，保证 AnalyserNode 被渲染图拉取（否则读数恒为 0） */
+    const sink = ctx.createGain(); sink.gain.value = 0.000001; an.connect(sink); sink.connect(ctx.destination);
+    const buf = new Float32Array(an.fftSize);
+    return function () {
+      an.getFloatTimeDomainData(buf);
+      let sum = 0, peak = 0;
+      for (let i = 0; i < buf.length; i++) { const v = buf[i]; sum += v * v; if (Math.abs(v) > peak) peak = Math.abs(v); }
+      return { rms: Math.sqrt(sum / buf.length), peak: peak };
+    };
+  }
+  A.probe = function () {
+    if (!ensure()) return null;
+    if (!probes) probes = {
+      rain: tap(layers.rainSwell), fire: tap(layers.fire.bus), box: tap(layers.box.gain),
+      drone: tap(layers.drone.bus), choir: tap(layers.choir.bus), heart: tap(layers.heart.gain),
+      duck: tap(duck), master: tap(comp)
+    };
+    const out = { gains: { master: master.gain.value, duck: duck.gain.value }, layers: {} };
+    Object.keys(probes).forEach(function (k) { out.layers[k] = probes[k](); });
+    out.gains.rain = layers.rain.gain.gain.value;
+    out.gains.fire = layers.fire.gain.gain.value;
+    out.gains.box = layers.box.gain.gain.value;
+    out.gains.drone = layers.drone.bus.gain.value;
+    out.gains.choir = layers.choir.bus.gain.value;
+    out.gains.heart = layers.heart.gain.gain.value;
+    out.filters = { rainHP: layers.rain.filters[0][1].value, rainLP: layers.rain.filters[1][1].value };
+    return out;
   };
   A.melody = MELODY;
   A.BEAT = BEAT;

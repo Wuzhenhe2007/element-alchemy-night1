@@ -9,7 +9,7 @@
 (function () {
   const H = window.HORROR = window.HORROR || {};
   const M = H.music = {};
-  const VER = 'night1-20270102-c16';
+  const VER = 'night1-20270102-c17';
   const BASE = 'audio/bgm/';
   const tracks = Object.create(null);
   const ENDS = { return: 'end_return', burn: 'end_burn', hidden: 'end_hidden' };
@@ -83,26 +83,26 @@
     const w = Object.create(null);
     const k = stateObj.kind;
     if (k === 'ending') {
-      w[stateObj.bed] = 0.92;
+      w[stateObj.bed] = 0.95;
     } else if (k === 'boss') {
-      w[stateObj.bed] = 0.34; w.boss = 0.72;
+      w[stateObj.bed] = 0.40; w.boss = 0.80;
     } else if (k === 'peak') {
-      w[stateObj.bed] = 0.46; w.boss = 0.46;
+      w[stateObj.bed] = 0.52; w.boss = 0.56;
     } else if (k === 'bossintro') {
-      w[stateObj.bed] = 0.58; w.boss = 0.32;
+      w[stateObj.bed] = 0.62; w.boss = 0.40;
     } else if (k === 'tense') {
-      w[stateObj.bed] = 0.62; w.boss = 0.14;
+      w[stateObj.bed] = 0.70; w.boss = 0.20;
     } else if (k === 'safe') {
-      w.safe = 0.82;
+      w.safe = 0.86;
     } else {
-      w[stateObj.bed] = 0.68;
+      w[stateObj.bed] = 0.78;
     }
     return w;
   }
 
   function shouldDuck() {
-    if (hitUntil > now()) return 0.06;
-    try { if (H.narr && H.narr.speaking && H.narr.speaking()) return 0.26; } catch (e) {}
+    if (hitUntil > now()) return 0.08;
+    try { if (H.narr && H.narr.speaking && H.narr.speaking()) return 0.30; } catch (e) {}
     return 1;
   }
 
@@ -119,14 +119,15 @@
     const ids = Object.keys(w);
     for (let i = 0; i < ids.length; i++) {
       const tr = get(ids[i]);
-      if (tr) tr.target = clamp(w[ids[i]] * global * duckCur * 0.88, 0, 0.88);
+      if (tr) tr.target = clamp(w[ids[i]] * global * duckCur * 0.98, 0, 0.9);
     }
     Object.keys(tracks).forEach(function (id) {
       const tr = tracks[id];
       if (tr.target === undefined) tr.target = 0;
       const rate = tr.target > tr.cur ? 2.6 : 3.6;
       tr.cur += (tr.target - tr.cur) * Math.min(1, dt * rate);
-      if (tr.cur < 0.003 && tr.target < 0.003) tr.cur = 0;
+      /* 淡出尾音低于 0.02（-34dB）即收干净并暂停，避免旧层长时间残留叠播 */
+      if (tr.target === 0 && tr.cur < 0.02) tr.cur = 0;
       try { tr.el.volume = clamp(tr.cur, 0, 0.9); } catch (e) {}
       if (tr.cur > 0.004 && !hidden && unlocked) {
         if (tr.el.paused) {
@@ -165,7 +166,7 @@
     s = s || {};
     enabled = s.bgm !== false;
     if (s.bgmVol !== undefined) bgmVol = clamp(s.bgmVol, 0, 1);
-    if (H.audio && H.audio.setBedScale) H.audio.setBedScale(enabled ? 0.26 : 1);
+    if (H.audio && H.audio.setBedScale) H.audio.setBedScale(enabled ? 0.26 : 0.72);
     if (enabled && unlocked) startTick();
     if (unlocked) tick();
   };
@@ -175,7 +176,7 @@
   M.getVolume = function () { return bgmVol; };
   M.setMaster = function (m, v) { muted = !!m; masterVol = clamp(v, 0, 1); if (unlocked) tick(); };
   M.hit = function (ms) { hitUntil = now() + Math.max(120, Math.min(2200, Number(ms) || 650)); };
-  M.duck = function (on) { duckCur = on ? 0.26 : duckCur; };
+  M.duck = function (on) { duckCur = on ? 0.30 : duckCur; };
   M.suspend = function () {
     hidden = true;
     Object.keys(tracks).forEach(function (id) {
