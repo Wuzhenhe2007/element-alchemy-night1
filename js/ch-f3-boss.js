@@ -195,38 +195,11 @@
         if (B.hp <= 0) later(function () { breakPhase(); }, 860);
         else later(function () { setBusy(false); }, 650);
       } else {
-        const txt = p.wrong[k] || '泼上去，什么也没发生。';
-        const st = S();
-        st.stats.wrong++; st.stats.wrongBoss = (st.stats.wrongBoss || 0) + 1;
-        B.pressure++;
-        renderPress();
-        let line = txt, tone = 'bad';
-        if (U.jumpscare) U.jumpscare({ slot: 'f3boss', pool: ['namesake', 'furnace', 'self'], cap: 'mid' });
-        if (B.pressure >= d.pressureMax) {
-          line = d.surgeLines[surgeN % d.surgeLines.length]; surgeN++;
-          B.surgeN = surgeN;
-          B.pressure = 0; renderPress();
-          B.flame = Math.max(0, B.flame - 1); renderFlame();
-          audio.sfx('hurt'); U.flash('red'); U.shake(root, 'shake-hard');
-          if (B.flame <= 0) {
-            setQuip(d.name + ' · ' + d.pressLabel, d.flameOut, 'bad');
-            audio.sfx('lampOut'); U.flash('dark');
-            H.core.save();
-            later(function () {
-              B.flame = 1; renderFlame(); H.core.save();
-              audio.sfx('lampOn'); U.flash('amber');
-              setQuip(d.name + ' · ' + ph().name, ph().enterLine, '');
-              setBusy(false);
-            }, 2500);
-            return;
-          }
-        } else {
-          audio.sfx('wrong'); U.shake(quipEl, 'shake-soft');
-        }
-        audio.setTension(4 + B.p * 0.6 + B.pressure * 0.3);
-        setQuip(d.name + ' · ' + d.pressLabel, line, tone);
-        H.core.save();
-        later(function () { setBusy(false); }, 650);
+        /* 错答即死：终章 Boss 不豁免 */
+        const txt = (p.wrong && p.wrong[k]) || '泼上去，什么也没发生。';
+        audio.sfx('wrong'); U.shake(root, 'shake-hard'); U.flash('red');
+        H.core.dieBoss(11, p, txt, k);
+        return;
       }
     }
     function throwReagent(k, btn) {
@@ -340,12 +313,11 @@
             H.core.save();
             H.core.guideSync();
           } else {
-            b.classList.add('wrong'); b.disabled = true;
-            fb.style.display = ''; fb.className = 'quiz-fb bad'; fb.textContent = '不对。' + o.why;
+            /* 错答即死：回魂题不豁免 */
+            const okO = L.opts.filter(function (x) { return x.ok; })[0] || {};
             audio.sfx('wrong'); U.shake(card, 'shake-soft');
-            if (U.jumpscare) U.jumpscare({ slot: 'f3quiz', pool: ['namesake', 'self', 'furnace'], cap: 'heavy' });
-            S().stats.wrong++; H.core.save();
-            H.core.guideSync();
+            H.core.dieQuiz(11, o.why, (okO.t || '') + '。' + (okO.why || ''));
+            return;
           }
         });
       });
@@ -364,7 +336,7 @@
     function renderDoneStage() {
       stage.innerHTML = '<div class="quiz-done"><p>' + q.allLit + '</p>' +
         '<button class="btn primary" id="f3QuizToChoice" type="button">先坐进最后一夜的考场 →</button>' +
-        '<div class="quiz-note">三盏灯已亮。终章后半场：75 分钟高考综合模拟卷——答完诊断、错题回炉，再走到炉前落最后一笔。</div></div>';
+        '<div class="quiz-note">三盏灯已亮。终章后半场：75 分钟高考综合模拟卷——每题提交即判，错一题即死、终章从头重来；整卷全对，再走到炉前落最后一笔。</div></div>';
       $('#f3QuizToChoice').addEventListener('click', function () {
         audio.sfx('ui');
         const st = S(); st.sub.c3end = st.sub.c3end || {}; st.sub.c3end.quizDone = true; H.core.save();
@@ -383,11 +355,11 @@
   H.scenes.f3_choice = function () {
     audio.setMood('f3choice', { tension: 2 });
     const C = D.f3.choice, s = S();
-    const tried = !!(s.sub.c3choice && s.sub.c3choice.triedFill);
+    const tried = false;
     const hiddenOk = H.fin ? H.fin.hiddenUnlocked(s) : false;
     const ledger = H.fin ? H.fin.ledger(s) : [];
     const ex = (s.sub && s.sub.c3exam && s.sub.c3exam.finished) ? s.sub.c3exam : null;
-    const exTxt = ex ? ('首答 ' + ex.firstScore + ' 分' + (ex.reheatDone ? ' · 回炉已清零' : ' · 错题待回炉')) : '还没测';
+    const exTxt = ex ? ('得分 ' + ex.firstScore + ' 分 · 整卷全对') : '还没测';
     const opts = [C.optBurn, C.optReturn, C.optHidden, C.optFill];
     U.setScene('f3mode',
       '<div class="scene scene-f3choice">' +
@@ -403,7 +375,7 @@
             const refused = o.k === 'fill' && tried;
             const lockedH = o.k === 'hidden' && !hiddenOk;
             return '<button class="f3-choice-btn f3c-' + o.k + (refused ? ' refused' : '') + (lockedH ? ' lockedh' : '') + '" data-k="' + o.k + '" type="button"' + (refused ? ' disabled' : '') + '>' +
-              '<b>' + (refused ? C.askedText + '——这一条，走不通' : o.t) + '</b><em>' + (lockedH ? ('尚未解锁：高考模拟卷首答 ≥ ' + D.fin.exam.passScore + ' 分且错题回炉清零（当前：' + exTxt + '）') : o.d) + '</em></button>';
+              '<b>' + (refused ? C.askedText + '——这一条，走不通' : o.t) + '</b><em>' + (lockedH ? ('尚未解锁：高考模拟卷整卷全对（错一题即死）（当前：' + exTxt + '）') : o.d) + '</em></button>';
           }).join('') + '</div>' +
           '<div class="f3c-foot" id="f3ChoiceFoot">' + C.footer + '</div>' +
         '</div>' +
@@ -416,22 +388,22 @@
         const k = b.getAttribute('data-k');
         if (k === 'hidden' && !hiddenOk) {
           audio.sfx('wrong');
-          U.toast('隐藏结局还没解锁：高考模拟卷首答 ≥ ' + D.fin.exam.passScore + ' 分，且错题回炉全部清零。', 3200);
+          U.toast('隐藏结局还没解锁：高考模拟卷要整卷全对（错一题即死）。', 3200);
           U.shake(panel, 'shake-soft');
           return;
         }
         audio.sfx('ui');
         if (k === 'fill') {
-          /* 第三条路走不通：顾伯按住你的手，再让你重新选 */
+          /* 选错就是死：把名字刻上第三块铜牌——顾伯的话没说完，你的手已经落刀 */
           busy = true;
           H.core.guideMark('f3choice');
           const sc = $('.scene-f3choice');
           U.flash('red'); if (sc) U.shake(sc, 'shake-hard'); audio.sfx('sting');
           U.say(C.stop, function () {
-            const st = S(); st.sub.c3choice = { triedFill: true }; st.stats.wrong = (st.stats.wrong || 0) + 1; H.core.save();
             audio.sfx('wrong');
-            U.toast(C.askedText + '。换一条路。', 2600);
-            H.core.enterStep('f3_choice');
+            if (H.core && H.core.dieQuiz) {
+              H.core.dieQuiz(11, '你拿起了刻刀，把自己的名字往第三块铜牌上刻。', '火只认名字，不认人：刻上去的是你，熄炉巷从此再没有林昭。正确的路是熄炉、归位，或在整卷全对后翻到第七页背面。');
+            }
           }, {
             onLine: function (l, i) {
               if (i === 3) { audio.sfx('lowknock'); }
@@ -539,8 +511,8 @@
     const stats = stat(s.notes.length + ' / ' + Object.keys(D.notes).length, '手记笔记') +
       stat(s.clues.length + ' / ' + D.clueOrder.length, '线索') +
       stat('3 / 3', '终局三盏灯') +
-      stat(exTxt, '模拟卷首答') +
-      stat(String(s.stats.wrong || 0), '试错次数') +
+      stat(exTxt, '模拟卷得分') +
+      stat(String(s.stats.deaths || 0), '死亡次数') +
       stat(mins + ' 分', '全程守夜用时');
     const kindName = kind === 'return' ? '救小燧' : (kind === 'hidden' ? '隐藏结局 · 第七页的背面' : '烧掉第七页 · 真结局');
     const tag = kind === 'return' ? E.returnTag : (kind === 'hidden' ? E.hiddenTag : E.burnTag);
@@ -579,7 +551,7 @@
     if (s.step === 'f3_quiz') {
       if (g.seen.f3quiz || blocked) return null;
       if (S().sub && S().sub.c3quiz && S().sub.c3quiz.finished) return null;
-      return { key: 'f3quiz', target: '#f3QuizCard .quiz-opt', text: '点一个你认为对的选项。三盏灯各问一处旧学：答对亮灯，答错会解释，换一项再选。' };
+      return { key: 'f3quiz', target: '#f3QuizCard .quiz-opt', text: '点一个你认为对的选项。三盏灯各问一处旧学：答对亮灯；答错即死，终章从头重来——拿不准先想清楚。' };
     }
     return undefined;
   });

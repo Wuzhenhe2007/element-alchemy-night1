@@ -1,4 +1,4 @@
-/* 终章《第七页 · 最后一夜》下篇 —— 高考综合模拟卷（75 分钟 / 错题诊断与回炉）与知识地图 */
+/* 终章《第七页 · 最后一夜》下篇 —— 高考综合模拟卷（75 分钟 / 每题提交即判，答错即死）与知识地图 */
 (function () {
   const H = window.HORROR = window.HORROR || {};
   const D = H.data, U = H.ui, audio = H.audio;
@@ -43,20 +43,20 @@
       s = s || S();
       const E = (s.sub && s.sub.c3exam) || null;
       const scoreTxt = (E && E.finished) ? (E.firstScore + ' / 100') : '还没测';
-      const wrongTxt = (E && E.finished) ? ((E.reheatDone) ? '已清零' : ((E.wrongIds || []).length + ' 题待回炉')) : '—';
+      const wrongTxt = (E && E.finished) ? '整卷全对' : '—';
       return [
         { k: '已通关', v: clearedArr(s).filter(Boolean).length + ' / 12 夜' },
-        { k: '试错', v: (s.stats.wrong || 0) + ' 次' },
+        { k: '死亡', v: (s.stats.deaths || 0) + ' 次' },
         { k: '用过提示', v: (s.stats.hints || 0) + ' 次' },
-        { k: '模拟卷首答', v: scoreTxt },
-        { k: '错题回炉', v: wrongTxt }
+        { k: '模拟卷得分', v: scoreTxt },
+        { k: '终章模拟卷', v: wrongTxt }
       ];
     },
     ledgerText: function (s) {
       s = s || S();
       const E = (s.sub && s.sub.c3exam) || null;
-      const scoreTxt = (E && E.finished) ? ('首答 ' + E.firstScore + ' 分') : '还没测';
-      return '第七页最上面浮着几行小字，是它替你记的账：已通关 ' + clearedArr(s).filter(Boolean).length + ' / 12 夜，试错 ' + (s.stats.wrong || 0) + ' 次，用过提示 ' + (s.stats.hints || 0) + ' 次，模拟卷' + scoreTxt + '。它照着这些字，把结尾写好了大半——剩下的，由你落笔。';
+      const scoreTxt = (E && E.finished) ? ('得分 ' + E.firstScore + ' 分') : '还没测';
+      return '第七页最上面浮着几行小字，是它替你记的账：已通关 ' + clearedArr(s).filter(Boolean).length + ' / 12 夜，死过 ' + (s.stats.deaths || 0) + ' 次，用过提示 ' + (s.stats.hints || 0) + ' 次，模拟卷' + scoreTxt + '。它照着这些字，把结尾写好了大半——剩下的，由你落笔。';
     }
   };
 
@@ -88,7 +88,14 @@
   /* ══════════════ 场景：高考综合模拟卷 ══════════════ */
   H.scenes.f3_exam = function () {
     stopTimer();
-    const X = D.fin.exam, s = S(), E = examOf(s);
+    const X = D.fin.exam, s = S();
+    let E = examOf(s);
+    /* 旧存档兼容：旧规则下“交卷有错题”的卷子，新规则里必须整卷重考 */
+    if (E.finished && ((E.wrongIds || []).length > 0 || !E.reheatDone)) {
+      delete s.sub.c3exam;
+      E = examOf(s);
+      H.core.save();
+    }
     audio.setMood(E.finished ? 'f3after' : 'f3quiz', { tension: E.finished ? 1 : 2 });
     const TOTAL = (X.minutes || 75) * 60 * 1000;
 
@@ -116,12 +123,12 @@
           '<div class="fe-top-l"><div class="fe-kicker">' + X.kicker + '</div><div class="fe-title">' + X.title + '</div></div>' +
           '<div class="fe-top-r"><div class="fe-timer" id="feTimer">' + fmt(TOTAL - (Date.now() - E.startedAt)) + '</div><div class="fe-timer-lab">剩余 75:00</div></div>' +
         '</div>' +
-        '<div class="fe-bar"><div class="fe-prog">第 <b>' + (idx + 1) + '</b> / ' + X.qs.length + ' 题 <span class="fe-dots">' + dots + '</span></div><div class="fe-score-live">本卷满分 100 · 首答 ≥ ' + X.passScore + ' 分且回炉清零，炉前多一条路</div></div>' +
+        '<div class="fe-bar"><div class="fe-prog">第 <b>' + (idx + 1) + '</b> / ' + X.qs.length + ' 题 <span class="fe-dots">' + dots + '</span></div><div class="fe-score-live">本卷满分 100 · 每题提交即判，错一题就从头再来</div></div>' +
         '<div class="fe-card" id="feCard">' +
           '<div class="fe-modhead"><span class="fe-mod">' + q.mod + '</span><em>' + q.pts + ' 分</em><small>' + (X.modules.filter(function (m) { return m.name === q.mod; })[0] || {}).desc + '</small></div>' +
           '<div class="fe-q">' + q.q + '</div>' +
           '<div class="fe-opts" id="feOpts">' + opts + '</div>' +
-          '<div class="fe-foot"><small id="feTip">' + (sel === undefined ? '先选一个选项，再点「' + (idx === X.qs.length - 1 ? '交卷' : '下一题') + '」。' : '已选 ' + 'ABCD'[sel] + '，可以改，也可以点「' + (idx === X.qs.length - 1 ? '交卷' : '下一题') + '」。') + '</small>' +
+          '<div class="fe-foot"><small id="feTip">' + (sel === undefined ? '先选一个选项，再点「' + (idx === X.qs.length - 1 ? '交卷' : '下一题') + '」。' : '已选 ' + 'ABCD'[sel] + '，提交前还能改；点「' + (idx === X.qs.length - 1 ? '交卷' : '下一题') + '」就算交定，答错即死。') + '</small>' +
           '<button class="btn primary fe-next" id="feNext" type="button"' + (sel === undefined ? ' disabled' : '') + '>' + (idx === X.qs.length - 1 ? '交卷 · 看诊断' : '下一题 →') + '</button></div>' +
         '</div>' +
         '<div class="fe-note">中途退出会从这一题接着计时；手记里已存下这一夜的进度。</div>';
@@ -133,13 +140,25 @@
           E.ans[q.id] = k; H.core.save();
           $$('.fe-opt', $('#feOpts')).forEach(function (x) { x.classList.toggle('sel', x === b); });
           const nx = $('#feNext'); if (nx) nx.disabled = false;
-          const tip = $('#feTip'); if (tip) tip.textContent = '已选 ' + 'ABCD'[k] + '，可以改，也可以点「' + (idx === X.qs.length - 1 ? '交卷' : '下一题') + '」。';
+          const tip = $('#feTip'); if (tip) tip.textContent = '已选 ' + 'ABCD'[k] + '，提交前还能改；点「' + (idx === X.qs.length - 1 ? '交卷' : '下一题') + '」就算交定，答错即死。';
           audio.sfx('ui'); H.core.guideMark('f3exam'); H.core.guideSync();
         });
       });
       const nx = $('#feNext');
       if (nx) nx.addEventListener('click', function () {
-        if (nx.dataset.locked) return; nx.dataset.locked = '1';
+        if (nx.dataset.locked) return;
+        const pick = E.ans[q.id];
+        if (pick === undefined) { U.toast('先选一个选项。'); return; }
+        /* 提交即判：答错就是死，本章从头重来 */
+        if (pick !== q.ok) {
+          nx.dataset.locked = '1';
+          audio.sfx('wrong'); U.shake($('#feCard'), 'shake-hard');
+          const cause = '模拟卷第 ' + (idx + 1) + ' 题（' + q.mod + '），你选了 ' + 'ABCD'[pick] + '。';
+          const lesson = 'ABCD'[q.ok] + '。' + q.why + ' ' + q.reheat;
+          if (H.core && H.core.dieQuiz) H.core.dieQuiz(11, cause, lesson);
+          return;
+        }
+        nx.dataset.locked = '1';
         audio.sfx('ui');
         if (idx < X.qs.length - 1) { E.i = idx + 1; H.core.save(); renderRun(); }
         else {
@@ -167,90 +186,24 @@
         return '<div class="fe-wrong"><div class="fe-wrong-h"><b>' + q.mod + ' · ' + q.pts + ' 分题</b><span>你的答案：' + (pick === undefined ? '未作答' : 'ABCD'[pick]) + '　正确答案：' + 'ABCD'[q.ok] + '</span></div>' +
           '<div class="fe-wrong-q">' + q.q + '</div>' +
           '<p>' + q.why + '</p>' +
-          '<p class="fe-reheat-tip"><em>回炉要点</em>' + q.reheat + '</p></div>';
+          '<p class="fe-reheat-tip"><em>要点</em>' + q.reheat + '</p></div>';
       }).join('') : '<div class="fe-nowrong">十二题全对，一道错题都没有。第七页的背面，正对着你慢慢翻开。</div>';
-      const canMap = E.reheatDone;
-      const btn = canMap
-        ? '<button class="btn primary" id="feToMap" type="button">翻开知识地图 →</button>'
-        : '<button class="btn primary" id="feReheat" type="button">错题回炉 · 重做 ' + wrongQs.length + ' 题</button>';
+      const btn = '<button class="btn primary" id="feToMap" type="button">翻开知识地图 →</button>';
       const html =
         '<div class="fe-top">' +
-          '<div class="fe-top-l"><div class="fe-kicker">' + X.kicker + '</div><div class="fe-title">交卷 · 错题诊断</div></div>' +
-          '<div class="fe-top-r"><div class="fe-timer done" id="feTimer">' + sc + '</div><div class="fe-timer-lab">首答得分 / 100</div></div>' +
+          '<div class="fe-top-l"><div class="fe-kicker">' + X.kicker + '</div><div class="fe-title">交卷 · 全卷判定</div></div>' +
+          '<div class="fe-top-r"><div class="fe-timer done" id="feTimer">' + sc + '</div><div class="fe-timer-lab">卷面得分 / 100</div></div>' +
         '</div>' +
         '<div class="fe-result ' + (pass ? 'pass' : 'fail') + '">' +
-          '<div class="fe-result-head"><b>' + (pass ? '过了 ' + X.passScore + ' 分线' : '还没到 ' + X.passScore + ' 分线') + '</b>' +
-            '<span>' + (pass ? '首答达标：错题回炉全部清零后，炉前会多出一条隐藏的路。' : '首答未达标：错题仍可回炉；隐藏结局需要首答 ≥ ' + X.passScore + ' 分且回炉清零，重走终章可以再考。') + '</span></div>' +
+          '<div class="fe-result-head"><b>' + (pass ? '整卷全对，过了 ' + X.passScore + ' 分线' : '还没到 ' + X.passScore + ' 分线') + '</b>' +
+            '<span>' + (pass ? '十二题没有一题选错——炉前多出一条隐藏的路。' : '这张卷子要的是全对；回到终章开头，再来一遍。') + '</span></div>' +
           '<div class="fe-mods">' + rows + '</div>' +
-          '<div class="fe-diagnosis"><div class="fe-diag-h">错题诊断 · ' + wrongQs.length + ' 题' + (E.reheatDone ? '（已全部回炉清零）' : '') + '</div>' + wrongHtml + '</div>' +
-          '<div class="fe-foot"><small>' + (canMap ? '诊断完毕。去看看这十二夜连成的那条线。' : '回炉：每题都要亲手选对一次，诊断才算清零。') + '</small>' + btn + '</div>' +
+          '<div class="fe-diagnosis"><div class="fe-diag-h">全卷复盘 · 错题 ' + wrongQs.length + ' 题' + (E.reheatDone ? '（整卷全对）' : '') + '</div>' + wrongHtml + '</div>' +
+          '<div class="fe-foot"><small>诊断完毕。去看看这十二夜连成的那条线。</small>' + btn + '</div>' +
         '</div>';
       shell(html, 'is-result');
-      const rh = $('#feReheat');
-      if (rh) rh.addEventListener('click', function () {
-        audio.sfx('ui'); E.reheatActive = true; E.qi = 0; H.core.save(); renderReheat();
-      });
       const mp = $('#feToMap');
       if (mp) mp.addEventListener('click', function () { audio.sfx('page'); H.core.enterStep('f3_map'); });
-      H.core.guideSync();
-    }
-
-    /* ── 错题回炉 ── */
-    function renderReheat() {
-      const list = E.wrongIds || [];
-      if (!list.length || E.qi >= list.length) {
-        E.reheatDone = true; E.reheatActive = false; H.core.save(); renderResult(); return;
-      }
-      const q = X.qs.filter(function (x) { return x.id === list[E.qi]; })[0];
-      if (!q) { E.qi++; renderReheat(); return; }
-      const opts = q.opts.map(function (t, k) {
-        return '<button class="fe-opt" data-k="' + k + '" type="button"><span class="fe-l">' + 'ABCD'[k] + '</span><span class="fe-t">' + t + '</span></button>';
-      }).join('');
-      const html =
-        '<div class="fe-top">' +
-          '<div class="fe-top-l"><div class="fe-kicker">' + X.kicker + '</div><div class="fe-title">错题回炉 · 第 ' + (E.qi + 1) + ' / ' + list.length + ' 题</div></div>' +
-          '<div class="fe-top-r"><div class="fe-timer reheat">' + E.qi + '</div><div class="fe-timer-lab">已回炉</div></div>' +
-        '</div>' +
-        '<div class="fe-card" id="feCard">' +
-          '<div class="fe-modhead"><span class="fe-mod">' + q.mod + '</span><em>' + q.pts + ' 分</em><small>这一题首答错了——这回慢慢来，选到对为止。</small></div>' +
-          '<div class="fe-q">' + q.q + '</div>' +
-          '<div class="fe-opts rheat" id="feOpts">' + opts + '</div>' +
-          '<div class="fe-fb" id="feFb">选一个答案。选错不要紧，会给你回炉要点，再选一次。</div>' +
-          '<div class="fe-foot"><small id="feTip">回炉不计入首答得分，只把这道题真正弄懂。</small><button class="btn primary fe-next" id="feNextReheat" type="button" style="display:none"></button></div>' +
-        '</div>';
-      shell(html, 'is-reheat');
-      let locked = false;
-      $$('.fe-opt', $('#feOpts')).forEach(function (b) {
-        b.addEventListener('click', function () {
-          if (locked) return;
-          const k = Number(b.getAttribute('data-k'));
-          const fb = $('#feFb');
-          if (k === q.ok) {
-            locked = true;
-            b.classList.add('right');
-            $$('.fe-opt', $('#feOpts')).forEach(function (x) { x.disabled = true; });
-            fb.className = 'fe-fb good';
-            fb.innerHTML = '<b>对了。</b>' + q.why + '<div class="fe-fb-eq">' + q.reheat + '</div>';
-            audio.sfx('chime'); U.flash('amber');
-            const nx = $('#feNextReheat');
-            nx.style.display = '';
-            nx.textContent = E.qi < list.length - 1 ? '下一题 →' : '回炉完成 · 看清零结果 →';
-            nx.addEventListener('click', function () {
-              audio.sfx('ui');
-              E.qi++;
-              if (E.qi >= list.length) { E.reheatDone = true; E.reheatActive = false; H.core.save(); renderResult(); }
-              else { H.core.save(); renderReheat(); }
-            });
-          } else {
-            b.classList.add('wrong'); b.disabled = true;
-            fb.className = 'fe-fb bad';
-            fb.innerHTML = '<b>还不对。</b>回炉要点：' + q.reheat;
-            audio.sfx('wrong'); U.shake($('#feCard'), 'shake-soft');
-            const st = S(); st.stats.wrong = (st.stats.wrong || 0) + 1; H.core.save();
-            if (U.jumpscare) U.jumpscare({ slot: 'f3exam', pool: ['self', 'furnace', 'namesake'], cap: 'light' });
-          }
-        });
-      });
       H.core.guideSync();
     }
 
@@ -265,14 +218,9 @@
         if (el) el.textContent = fmt(left);
         if (left <= 0) {
           stopTimer();
-          cur.i = D.fin.exam.qs.length - 1;
-          finishExam(cur, S());
-          U.toast('时间到，自动交卷。', 2600);
-          renderResult();
+          if (H.core && H.core.dieQuiz) H.core.dieQuiz(11, '时间到了，卷子没写完。', '这卷没有第二次机会：每题想清楚再提交，整卷全对才算过关。');
         }
       }, 500);
-    } else if (E.reheatActive && !E.reheatDone) {
-      renderReheat();
     } else {
       renderResult();
     }
@@ -293,7 +241,7 @@
         '<p>' + n.line + '</p></div></div>';
     }).join('');
     const ex = (E && E.finished)
-      ? '<div class="fmap-exam">综合模拟卷：首答 <b>' + E.firstScore + ' / 100</b> · 错题回炉 ' + (E.reheatDone ? '<b>已清零</b>' : '待回炉') + '</div>'
+      ? '<div class="fmap-exam">综合模拟卷：<b>' + E.firstScore + ' / 100</b> · 整卷全对</div>'
       : '<div class="fmap-exam">综合模拟卷：尚未作答</div>';
     const exMap = M.examMap.map(function (x) { return '<span><b>' + x.mod + '</b>' + x.ch + '</span>'; }).join('');
     U.setScene('map',
@@ -320,12 +268,10 @@
       const E = examOf(s);
       if (E.finished) {
         if (g.seen.f3exam2 || blocked) return null;
-        if (!E.reheatDone && E.reheatActive) return { key: 'f3exam2', target: '#feOpts .fe-opt', text: '回炉：选到对为止，选错会给回炉要点，不计入首答得分。' };
-        if (!E.reheatDone) return { key: 'f3exam2', target: '#feReheat', text: '点「错题回炉」把错题一题一题重做，清零后就能翻开知识地图。' };
-        return { key: 'f3exam2', target: '#feToMap', text: '诊断清零了，点「翻开知识地图」看十二夜连成的那条线。' };
+        return { key: 'f3exam2', target: '#feToMap', text: '卷子过了。点「翻开知识地图」看十二夜连成的那条线。' };
       }
       if (g.seen.f3exam || blocked) return null;
-      return { key: 'f3exam', target: '#feOpts .fe-opt', text: '先点一个选项，再点右下角的「下一题」。75 分钟计时在走；答错不要紧，交卷后可以回炉。' };
+      return { key: 'f3exam', target: '#feOpts .fe-opt', text: '先点一个选项，再点右下角的「下一题」提交。75 分钟计时在走；答错即死，终章要从头再来——想清楚再交。' };
     }
     if (s.step === 'f3_map') {
       if (g.seen.f3map || blocked) return null;

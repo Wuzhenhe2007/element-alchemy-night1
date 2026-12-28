@@ -187,38 +187,11 @@
         if (B.hp <= 0) later(function () { breakPhase(); }, 820);
         else later(function () { setBusy(false); }, 640);
       } else {
-        const txt = p.wrong[k] || '药水泼上去，什么也没发生。';
-        const st = S();
-        st.stats.wrong++; st.stats.wrongBoss = (st.stats.wrongBoss || 0) + 1;
-        B.pressure++;
-        renderPress();
-        let line = txt, tone = 'bad';
-        if (U.jumpscare) U.jumpscare({ slot: 'c2boss', pool: ['chalk', 'maw', 'well'], cap: 'mid' });
-        if (B.pressure >= d.pressureMax) {
-          line = d.surgeLines[surgeN % d.surgeLines.length]; surgeN++;
-          B.surgeN = surgeN;
-          B.pressure = 0; renderPress();
-          B.flame = Math.max(0, B.flame - 1); renderFlame();
-          audio.sfx('hurt'); U.flash('red'); U.shake(root, 'shake-hard');
-          if (B.flame <= 0) {
-            setQuip(d.name + ' · ' + d.pressLabel, d.flameOut, 'bad');
-            audio.sfx('lampOut'); U.flash('dark');
-            H.core.save();
-            later(function () {
-              B.flame = 1; renderFlame(); H.core.save();
-              audio.sfx('lampOn'); U.flash('amber');
-              setQuip(d.name + ' · ' + ph().name, ph().enterLine, '');
-              setBusy(false);
-            }, 2500);
-            return;
-          }
-        } else {
-          audio.sfx('wrong'); U.shake(quipEl, 'shake-soft');
-        }
-        audio.setTension(4 + B.p * 0.6 + B.pressure * 0.3);
-        setQuip(d.name + ' · ' + d.pressLabel, line, tone);
-        H.core.save();
-        later(function () { setBusy(false); }, 650);
+        /* 错答即死：Boss 泼错即死，不再累计门息后原地重试 */
+        const txt = (p.wrong && p.wrong[k]) || '药水泼上去，什么也没发生。';
+        audio.sfx('wrong'); U.shake(root, 'shake-hard'); U.flash('red');
+        H.core.dieBoss(2, p, txt, k);
+        return;
       }
     }
     function throwReagent(k, btn) {
@@ -329,12 +302,11 @@
             H.core.save();
             H.core.guideSync();
           } else {
-            b.classList.add('wrong'); b.disabled = true;
-            fb.style.display = ''; fb.className = 'quiz-fb bad'; fb.textContent = '不对。' + o.why;
+            /* 错答即死：回魂题不豁免 */
+            const okO = L.opts.filter(function (x) { return x.ok; })[0] || {};
             audio.sfx('wrong'); U.shake(card, 'shake-soft');
-            if (U.jumpscare) U.jumpscare({ slot: 'c2quiz', pool: ['chalk', 'maw', 'well'], cap: 'heavy' });
-            S().stats.wrong++; H.core.save();
-            H.core.guideSync();
+            H.core.dieQuiz(2, o.why, (okO.t || '') + '。' + (okO.why || ''));
+            return;
           }
         });
       });
@@ -415,7 +387,7 @@
     const stats = stat(s.notes.length + ' / ' + Object.keys(D.notes).length, '手记笔记') +
       stat(s.clues.length + ' / ' + D.clueOrder.length, '线索') +
       stat('3 / 3', '回魂窑灯') +
-      stat(String(s.stats.wrong || 0), '试错次数') +
+      stat(String(s.stats.deaths || 0), '死亡次数') +
       stat(String(s.stats.hints || 0), '用过的提示') +
       stat(mins + ' 分', '守夜累计用时');
     const out = s.flags && s.flags.finalDone;

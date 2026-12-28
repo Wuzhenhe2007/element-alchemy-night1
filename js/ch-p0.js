@@ -201,17 +201,12 @@
           H.core.later(function () { renderP0Lab(); }, 850);
         }
       } else {
-        const txt = st.wrong[pick] || '什么也没发生。换一样再想。';
+        /* 错答即死：火没点着，炉膛先黑了 */
+        const txt = st.wrong[pick] || '什么也没发生。烧杯里那簇火晃了一下，灭了。';
         audio.sfx('wrong');
-        if (U.jumpscare) U.jumpscare({ slot: 'p0lab', pool: ['shadow', 'effigy'], cap: 'light' });
-        res.className = 'pz-result bad';
-        res.innerHTML = '<b>不对。</b>' + txt;
         U.shake(sheet, 'shake-soft');
-        U.shake($('#p0Art'), 'shake-soft');
-        const ss = S(); ss.stats.wrong++; H.core.save();
-        pick = null; picks.forEach(function (x) { x.classList.remove('sel'); });
-        busy = false;
-        H.core.guideSync();
+        H.core.dieLab(0, st, txt);
+        return;
       }
     });
     H.core.guideSync();
@@ -242,7 +237,7 @@
     function stat(b, txt) { return '<div class="end-stat"><b>' + b + '</b><span>' + txt + '</span></div>'; }
     const stats = stat(s.notes.length + ' / ' + Object.keys(D.notes).length, '手记笔记') +
       stat(s.clues.length + ' / ' + D.clueOrder.length, '线索') +
-      stat(String(s.stats.wrong || 0), '试错次数') +
+      stat(String(s.stats.deaths || 0), '死亡次数') +
       stat(String(s.stats.hints || 0), '用过的提示');
     return '<div class="end-card p0-endcard" id="endCard">' +
       '<div class="end-left">' +

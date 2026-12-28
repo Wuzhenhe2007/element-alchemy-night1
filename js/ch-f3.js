@@ -264,16 +264,13 @@
           if (cur.step === 'f3_' + slot) renderF3Lab(slot, cfg, artFn);
         }, 1150);
       } else {
+        /* 错答即死：终章不豁免 */
         const key = badRow ? (badRow.id + ':' + picks[badRow.id]) : picks.main;
-        const txt = (st.wrong && st.wrong[key]) || '不对。现象没有朝你想的方向变——再想想这一步要问的是什么。';
+        const txt = (st.wrong && st.wrong[key]) || '不对。现象没有朝你想的方向变——这一步问的不是它。';
         audio.sfx('wrong');
-        if (U.jumpscare && cfg.wrongJump) U.jumpscare(cfg.wrongJump);
-        res.className = 'pz-result bad';
-        res.innerHTML = '<b>不对。</b>' + txt;
         U.shake(sheet, 'shake-soft');
-        const artEl = $('#f3Art'); if (artEl) U.shake(artEl, 'shake-soft');
-        const ss = S(); ss.stats.wrong++; H.core.save();
-        busy = false;
+        H.core.dieLab(11, st, txt);
+        return;
       }
     });
     H.core.guideSync();
@@ -338,7 +335,7 @@
   const LAB_GUIDE = {
     f3_deduce: '点格子把三条回流的差事对上去：左门、右窑、中炉。三行都选好，再点「动手」；错了看它给的现象，再对一次。',
     f3_fe: '第一组实验：三行试剂各选一样，先看题面里的现象，再想哪一瓶对得上；选好点「动手」。错了看解释，不肯定点「提示」。',
-    f3_burn: '第二组实验：每一行选一样，三行配齐再点「动手」；选错会说明哪一样缺了。拿不准点「提示」，它先问你一句，再往下说。',
+    f3_burn: '第二组实验：每一行选一样，三行配齐再点「动手」；选错即死，本章从头重来；拿不准点「提示」，它先问你一句，再往下说。',
     f3_cell: '第三组实验：先给槽里选对溶液，再认清两极各接哪边；每行都选好，点「动手」。拿不准点「提示」。'
   };
   H.guides.push(function (s, g, blocked) {

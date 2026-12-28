@@ -23,9 +23,12 @@
       gate: [],
       ruleMatched: [],
       ruleRev: false,
-      stats: { wrong: 0, hints: 0, t0: Date.now(), hitsOk: 0, wrongBoss: 0 },
-      settings: { muted: false, vol: 0.7, flash: true },
+      stats: { wrong: 0, hints: 0, t0: Date.now(), hitsOk: 0, wrongBoss: 0, deaths: 0, chDeaths: {} },
+      settings: { muted: false, vol: 0.7, flash: true, narr: true },
       guide: { off: false, seen: {} },
+      deathPending: null,    /* 死亡后等待重来：{ch, kind, cause, lesson, at} */
+      chBase: null,          /* 进入本章时的基线快照（重来本章 / 死亡重置用） */
+      replay: null,          /* 从章节列表重玩时的回退快照：{ch, back, at} */
       done: false
     };
   }
@@ -92,6 +95,19 @@
       if (un.indexOf(11) < 0) un.push(11);
     }
     s.unlocked = un.filter(function (k, i) { return un.indexOf(k) === i; }).sort(function (a, b) { return a - b; });
+    /* 永久解锁名单（独立键）：旧档里此前已通关的章，升级时并入永久可重玩名单并补进 unlocked */
+    if (H.chaps && H.chaps.mergeUnlocked) { try { s.unlocked = H.chaps.mergeUnlocked(s.unlocked); } catch (e) {} }
+    if (!s.settings || typeof s.settings !== 'object') s.settings = {};
+    if (s.settings.narr === undefined) s.settings.narr = true;
+    s.settings.narr = s.settings.narr !== false;
+    if (!s.stats.chDeaths || typeof s.stats.chDeaths !== 'object') s.stats.chDeaths = {};
+    s.stats.deaths = Number(s.stats.deaths) || 0;
+    if (o.chBase && typeof o.chBase === 'object' && typeof o.chBase.ch === 'number' && o.chBase.ch >= 0 && o.chBase.ch <= 11) {
+      const b = o.chBase;
+      s.chBase = { ch: b.ch, notes: Array.isArray(b.notes) ? b.notes.slice() : [], clues: Array.isArray(b.clues) ? b.clues.slice() : [], gate: Array.isArray(b.gate) ? b.gate.slice() : [], ruleMatched: Array.isArray(b.ruleMatched) ? b.ruleMatched.slice() : [], ruleRev: !!b.ruleRev, wrong: Number(b.wrong) || 0, hints: Number(b.hints) || 0 };
+    } else s.chBase = null;
+    s.deathPending = (o.deathPending && typeof o.deathPending === 'object' && typeof o.deathPending.ch === 'number') ? { ch: o.deathPending.ch, at: Number(o.deathPending.at) || 0, kind: o.deathPending.kind || '', cause: String(o.deathPending.cause || ''), lesson: String(o.deathPending.lesson || '') } : null;
+    s.replay = (o.replay && typeof o.replay === 'object' && o.replay.back && typeof o.replay.back === 'object') ? { ch: Number(o.replay.ch) || 0, at: Number(o.replay.at) || 0, back: o.replay.back } : null;
     /* done 只属于「十二夜全部通关」（flags.finalDone）；其余旧档的 done=true 一律降级迁移 */
     if (s.flags.finalDone) {
       [3, 4, 5, 6, 7, 8, 9, 10].forEach(function (k) { s.flags.chDone[k] = true; });
@@ -116,6 +132,8 @@
   }
   function save() {
     if (!S) return;
+    /* 已通关 → 永久可重玩名单（独立键 element-alchemy-permanent-clears，只增不减） */
+    if (H.chaps && H.chaps.sync) { try { H.chaps.sync(S); } catch (e) {} }
     try { localStorage.setItem(SAVEKEY, JSON.stringify(S)); } catch (e) { /* 隐私模式下忽略 */ }
   }
 
@@ -143,6 +161,10 @@
         audio.setVolume(S.settings.vol);
         audio.setMuted(S.settings.muted);
       } catch (e) { /* 忽略 */ }
+    }
+    /* 恐怖旁白：首次手势后解锁；开关跟随偏好设置 */
+    if (H.narr) {
+      try { H.narr.setEnabled(S.settings.narr !== false); H.narr.unlock(); } catch (e) {}
     }
   }
 
@@ -225,17 +247,17 @@
         const hasL = !!$('.rcard.r-rule.sel'), hasR = !!$('.rcard.r-exp.sel');
         if (hasL && !hasR) return {
           key: 'rule', target: '.rcard.r-exp:not(.matched)',
-          text: '规矩已选。再点右边对应的经历；配错不扣分。'
+          text: '规矩已选。再点右边对应的经历。配错一次，这一夜就要从头再来——想清楚再点。'
         };
         return {
           key: 'rule', target: '.rcard.r-rule:not(.matched)',
-          text: '先点左边一条夜规，再点右边对应的经历；配错不扣分。'
+          text: '先点左边一条夜规，再点右边对应的经历。配错即死：这一夜会从开头重来，拿不准点「提示」。'
         };
       }
       case 'hold':
         if (sub.hold !== 'done' && !g.seen.hold) return {
           key: 'hold', target: '#breathBtn',
-          text: '按住「手」约 1.4 秒，等光圈蓄满再松开。中途松手只会呛一下，不扣命。'
+          text: '按住「手」约 1.4 秒，等光圈蓄满再松开。中途松手只会呛一下，松手重按就行。'
         };
         return null;
       case 'lock':
@@ -243,7 +265,7 @@
         if (g.seen.puzzle) return null;
         if ((S.step === 'lock' && sub.lock === 'solved') || (S.step === 'cu' && sub.cu === 'solved')) return null;
         const hasB = !!$('#pzBottles .bottle.sel'), hasM = !!$('#pzMethods .method.sel');
-        let text = '三步：取一瓶药水 → 选一种手法 → 点底部「动手」。拿不准就点「提示」。';
+        let text = '三步：取一瓶药水 → 选一种手法 → 点底部「动手」。这一步选错会死、本章从头重来——拿不准先点「提示」。';
         if (hasB && hasM) text = '两步都选好了。点底部「动手」。';
         else if (hasB) text = '药水已取。下一步：选一种手法。';
         else if (hasM) text = '手法已选。下一步：取一瓶药水。';
@@ -254,7 +276,7 @@
           if (g.seen.winChoice) return null;
           return {
             key: 'winChoice', target: '.win-opts',
-            text: '按夜规第四条选一个回应。选错不结束，剩下还能再选。'
+            text: '按夜规第四条选一个回应。只有一次机会：选错，这一夜就到此为止。'
           };
         }
         if (g.seen.window || sub.win === 'outro') return null;
@@ -269,14 +291,14 @@
         if (!sub.quiz.lit || sub.quiz.lit[sub.quiz.i]) return null;
         return {
           key: 'quiz', target: '.quiz-opt:not([disabled])',
-          text: '点一个你认为对的选项。答对亮灯；答错会解释，换一项再选。'
+          text: '点一个你认为对的选项。答对亮灯；答错即死，这一夜要从头重来。拿不准先看清题面。'
         };
       }
       case 'boss':
         if (g.seen.boss) return null;
         return {
           key: 'boss', target: '.boss-hand .reagent',
-          text: '点下方一瓶药水，它会泼向守门人；每层壳只认对的那一瓶。看上方目标，拿不准点「提示」。'
+          text: '点下方一瓶药水，它会泼向守门人；每层壳只认对的那一瓶。泼错即死，本章从头重来——看上方目标，拿不准点「提示」。'
         };
       default:
         return null;
@@ -382,10 +404,118 @@
     clearTimers(); gen++;
     S = defaultState();
     S.atTitle = false;
-    S.chapter = 0; S.unlocked = [0];
+    S.chapter = 0; S.unlocked = (H.chaps && H.chaps.mergeUnlocked) ? H.chaps.mergeUnlocked([0]) : [0];
     S.step = 'p0_intro';
     save();
     enterStep('p0_intro');
+  }
+  /* ── 章节开头步骤 / 基线快照 / 重置（死亡、重来本章、从列表重玩共用） ── */
+  function chapterStartStep(n) {
+    n = Number(n);
+    if (n === 0) return 'p0_intro';
+    if (n === 1) return 'ch1_card';
+    if (n === 2) return 'c2_card';
+    if (n === 11) return 'f3_card';
+    return 'x' + n + '_card';
+  }
+  const FIRST_CH = { p0_intro: 0, ch1_card: 1, c2_card: 2, f3_card: 11 };
+  for (let _c = 3; _c <= 10; _c++) FIRST_CH['x' + _c + '_card'] = _c;
+  function snapshotBase(ch) {
+    return {
+      ch: Number(ch),
+      notes: (S.notes || []).slice(), clues: (S.clues || []).slice(),
+      gate: (S.gate || []).slice(), ruleMatched: (S.ruleMatched || []).slice(), ruleRev: !!S.ruleRev,
+      wrong: Number(S.stats.wrong) || 0, hints: Number(S.stats.hints) || 0
+    };
+  }
+  function inProgressChapter() {
+    if (!S || S.step === 'title') return -1;
+    return CH_STEPS[S.step] !== undefined ? CH_STEPS[S.step] : (Number(S.chapter) || 0);
+  }
+  /* 把某一章的进度归零（子进度 / 临时 flags / 该章新增的手记线索 / 试错与提示计数），保留其他章与永久解锁 */
+  function resetChapter(ch) {
+    ch = Number(ch);
+    if (!S.sub || typeof S.sub !== 'object') S.sub = {};
+    if (!S.flags || typeof S.flags !== 'object') S.flags = {};
+    if (!S.flags.chDone || typeof S.flags.chDone !== 'object') S.flags.chDone = {};
+    if (ch === 0) {
+      delete S.sub.p0; delete S.flags.p0Done;
+    } else if (ch === 1) {
+      ['gate', 'hold', 'lock', 'cu', 'win', 'boss', 'quiz', 'end'].forEach(function (k) { delete S.sub[k]; });
+      delete S.flags.quizIntro; delete S.flags.ch1Done;
+      S.gate = []; S.ruleMatched = []; S.ruleRev = false;
+    } else if (ch === 2) {
+      ['c2', 'c2boss', 'c2quiz', 'c2end'].forEach(function (k) { delete S.sub[k]; });
+      delete S.flags.c2QuizIntro; delete S.flags.c2Done;
+    } else if (ch >= 3 && ch <= 10) {
+      delete S.sub['x' + ch]; delete S.sub['x' + ch + 'boss']; delete S.sub['x' + ch + 'end']; delete S.sub['x' + ch + 'p'];
+      delete S.flags['x' + ch + 'Intro']; delete S.flags.chDone[ch];
+    } else {
+      ['f3', 'c3boss', 'c3quiz', 'c3end', 'c3', 'c3choice', 'c3exam', 'c3fin'].forEach(function (k) { delete S.sub[k]; });
+      delete S.flags.c3QuizIntro; delete S.flags.c3Intro; delete S.flags.c3ExamIntro; delete S.flags.finalDone;
+    }
+    const b = S.chBase;
+    if (b && b.ch === ch) {
+      S.notes = (b.notes || []).filter(function (k) { return !!D.notes[k]; });
+      S.clues = (b.clues || []).filter(function (k) { return !!D.clues[k]; });
+      S.gate = (b.gate || []).slice(); S.ruleMatched = (b.ruleMatched || []).slice(); S.ruleRev = !!b.ruleRev;
+      S.stats.wrong = Number(b.wrong) || 0; S.stats.hints = Number(b.hints) || 0;
+    }
+  }
+
+  /* ── 错答即死：先归零本章并写入一致状态（刷新只会回到本章开头），再拉起死亡结算层 ── */
+  function labLesson(st) {
+    if (!st) return '';
+    const h = st.hint ? (Array.isArray(st.hint) ? st.hint[st.hint.length - 1] : st.hint) : '';
+    const eq = st.eq ? '正确原理：' + st.eq + '。' : '';
+    return [h, eq].filter(Boolean).join(' ');
+  }
+  function die(opt) {
+    opt = opt || {};
+    if (!S || S.deathPending) return;
+    const ch = (opt.ch !== undefined && opt.ch !== null) ? Number(opt.ch) : (CH_STEPS[S.step] !== undefined ? CH_STEPS[S.step] : (Number(S.chapter) || 0));
+    const chi = Math.max(0, Math.min(11, isNaN(ch) ? 0 : ch));
+    if (!S.stats.chDeaths || typeof S.stats.chDeaths !== 'object') S.stats.chDeaths = {};
+    S.stats.deaths = (Number(S.stats.deaths) || 0) + 1;
+    S.stats.chDeaths[chi] = (Number(S.stats.chDeaths[chi]) || 0) + 1;
+    S.stats.wrong = (Number(S.stats.wrong) || 0) + 1;
+    if (opt.kind === 'boss') S.stats.wrongBoss = (Number(S.stats.wrongBoss) || 0) + 1;
+    const deaths = S.stats.chDeaths[chi];
+    resetChapter(chi);
+    S.step = chapterStartStep(chi);
+    S.chapter = chi;
+    S.atTitle = false;
+    S.deathPending = { ch: chi, at: Date.now(), kind: opt.kind || '', cause: String(opt.cause || '').slice(0, 240), lesson: String(opt.lesson || '').slice(0, 360) };
+    save();
+    if (H.death) H.death.show({ ch: chi, kind: opt.kind || '', cause: opt.cause || '', lesson: opt.lesson || '', deaths: deaths, title: opt.title });
+  }
+  /* 各错答分支统一入口：实验/谜题、Boss、回魂题/模拟题 */
+  function dieLab(ch, st, txt) { die({ ch: ch, kind: 'lab', cause: txt, lesson: labLesson(st) }); }
+  function dieBoss(ch, p, txt, k) {
+    const keys = Object.keys((p && p.valid) || {});
+    const v = (p && p.valid && p.valid[keys[0]]) || {};
+    const nm = keys.map(function (kk) { return D.reagents[kk] ? D.reagents[kk].name + '（' + D.reagents[kk].f + '）' : kk; }).join(' 或 ');
+    const lesson = (nm ? '这一相要的是 ' + nm + '。' : '') + (v.eq ? v.eq + '。' : '') + (v.line ? ' ' + v.line : '');
+    die({ ch: ch, kind: 'boss', cause: txt, lesson: lesson });
+  }
+  function dieQuiz(ch, cause, okTxt) { die({ ch: ch, kind: 'quiz', cause: cause, lesson: okTxt ? '正确答案：' + okTxt : '' }); }
+  /* 重来本章：状态在 die() 里已重置并写入自动档，这里只重建本章开头场景 */
+  function retryChapter() {
+    if (!S) return;
+    const ch = (S.deathPending && S.deathPending.ch !== undefined) ? Number(S.deathPending.ch) : inProgressChapter();
+    const chi = Math.max(0, Math.min(11, isNaN(ch) ? 0 : ch));
+    S.deathPending = null;
+    if (H.death) H.death.hide();
+    if (H.chaps) H.chaps.close();
+    try { audio.sfx('ui'); } catch (e) {}
+    S.atTitle = false; S.chapter = chi; S.step = chapterStartStep(chi);
+    save();
+    enterStep(S.step);
+  }
+  /* 供手动读档 / 章节列表恢复时重置瞬态 */
+  function clearTransient() {
+    if (S) { S.deathPending = null; }
+    if (H.death) H.death.hide();
   }
   /* 从头 / 重看某一章：只重置这一章内部的进度，手记、线索、其他章的通关记录都保留 */
   function startChapter(n) {
@@ -393,33 +523,89 @@
     if ([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].indexOf(n) < 0) n = 0;
     if (!S) return;
     U.closeModal();
+    clearTransient();
     unlock(n);
     S.chapter = n;
     if (!S.sub || typeof S.sub !== 'object') S.sub = {};
     if (!S.flags || typeof S.flags !== 'object') S.flags = {};
+    if (!S.flags.chDone || typeof S.flags.chDone !== 'object') S.flags.chDone = {};
     if (n === 0) {
-      delete S.sub.p0;
+      delete S.sub.p0; delete S.flags.p0Done;
       S.step = 'p0_intro';
     } else if (n === 1) {
       ['gate', 'hold', 'lock', 'cu', 'win', 'boss', 'quiz', 'end'].forEach(function (k) { delete S.sub[k]; });
-      delete S.flags.quizIntro;
+      delete S.flags.quizIntro; delete S.flags.ch1Done;
+      S.gate = []; S.ruleMatched = []; S.ruleRev = false;
       S.step = 'ch1_card';
     } else if (n === 2) {
       delete S.sub.c2; delete S.sub.c2boss; delete S.sub.c2quiz; delete S.sub.c2end;
-      delete S.flags.c2QuizIntro;
+      delete S.flags.c2QuizIntro; delete S.flags.c2Done;
       S.step = 'c2_card';
     } else if (n >= 3 && n <= 10) {
       delete S.sub['x' + n]; delete S.sub['x' + n + 'boss']; delete S.sub['x' + n + 'end'];
-      delete S.flags['x' + n + 'Intro'];
+      delete S.flags['x' + n + 'Intro']; delete S.flags.chDone[n];
       S.step = 'x' + n + '_card';
     } else {
       delete S.sub.f3; delete S.sub.c3boss; delete S.sub.c3quiz; delete S.sub.c3end; delete S.sub.c3; delete S.sub.c3choice;
       delete S.sub.c3exam; delete S.sub.c3fin;
-      delete S.flags.c3QuizIntro; delete S.flags.c3Intro; delete S.flags.c3ExamIntro;
+      delete S.flags.c3QuizIntro; delete S.flags.c3Intro; delete S.flags.c3ExamIntro; delete S.flags.finalDone;
       S.step = 'f3_card';
     }
+    /* 从该章开头干净开始时，记下此刻的收集作为"本章基线"（重来本章回到这里） */
+    S.chBase = snapshotBase(n);
     save();
     enterStep(S.step);
+  }
+  /* 章节列表选择：继续当前章 / 从某章干净开始（若已有别的进行中进度，先快照进 S.replay.back，可退出重玩回去） */
+  function gotoFromList(i) {
+    i = Number(i);
+    if ([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].indexOf(i) < 0 || !S) return;
+    if (H.chaps) H.chaps.close();
+    U.closeBook();
+    unlockAudio();
+    try { audio.sfx('ui'); } catch (e) {}
+    const start = chapterStartStep(i);
+    const cur = inProgressChapter();
+    const isEndStep = /(^done$|_end$|_fin$)/.test(S.step || '');
+    /* 1) 正是当前进行中的那一章（停在半途，不是已通关卡）：接着走，不重置 */
+    if (cur === i && !S.deathPending && S.step !== start && !isEndStep) {
+      S.atTitle = false; clearTransient(); save(); enterStep(S.step); return;
+    }
+    /* 2) 从该章开头开始：若自动档里还留着别的进度（或这一章已走到结局卡），先存回退快照，绝不清掉/降级更后面的自动进度 */
+    const keepBack = S.step !== 'title' && !(cur === i && S.step === start);
+    if (keepBack) {
+      const back = JSON.parse(JSON.stringify(S));
+      back.atTitle = false; delete back.replay; delete back.deathPending;
+      S.replay = { ch: i, back: back, at: Date.now() };
+    }
+    S.atTitle = false;
+    startChapter(i);
+  }
+  /* 退出重玩：把快照恢复为自动态（设置与当前偏好保留） */
+  function exitReplay() {
+    if (!S || !S.replay || !S.replay.back) { U.toast('当前不在重玩中。'); return false; }
+    const keepSettings = JSON.parse(JSON.stringify(S.settings || {}));
+    const back = normalize(JSON.parse(JSON.stringify(S.replay.back)));
+    back.settings = keepSettings; back.replay = null; back.deathPending = null;
+    S = back;
+    if (H.chaps) H.chaps.close();
+    clearTransient();
+    if (S.atTitle) { S.atTitle = true; save(); renderTitle(); }
+    else { S.atTitle = false; save(); enterStep(S.step); }
+    try { audio.sfx('page'); } catch (e) {}
+    U.toast('已退出重玩，回到原来的进度。', 2600);
+    return true;
+  }
+  function continueCurrent() {
+    if (!S || !S.step || S.step === 'title') { U.toast('还没有进行中的进度。'); return false; }
+    if (H.chaps) H.chaps.close();
+    U.closeBook();
+    unlockAudio();
+    S.atTitle = false;
+    if (S.deathPending) { if (H.death) H.death.show({ ch: S.deathPending.ch, kind: S.deathPending.kind, cause: S.deathPending.cause, lesson: S.deathPending.lesson, deaths: (S.stats.chDeaths && S.stats.chDeaths[S.deathPending.ch]) || 1 }); return true; }
+    save();
+    enterStep(S.step);
+    return true;
   }
   function toTitle() {
     clearTimers(); gen++;
@@ -429,12 +615,19 @@
   }
 
   /* ───────── 场景分发 ───────── */
-  function enterStep(step) {
+  function enterStep(step, keepDeath) {
     gen++; clearTimers();
     holdCtl = null; bossBusy = false;
     U.closeBook(); U.closeInspect(); U.closeModal(); U.closeDlg();
+    if (!keepDeath) {
+      if (H.death && H.death.hide) H.death.hide();
+      if (H.narr) { try { H.narr.stop(); } catch (e) {} }
+      if (S.deathPending) S.deathPending = null;
+    }
     S.atTitle = false;
     if (CH_STEPS[step] !== undefined) S.chapter = CH_STEPS[step];
+    /* 进入某章的开头步骤：记下此刻的手记 / 线索 / 规则进度作为"本章基线"（重来本章时回到这里） */
+    if (FIRST_CH[step] !== undefined && (!S.chBase || S.chBase.ch !== FIRST_CH[step])) S.chBase = snapshotBase(FIRST_CH[step]);
     const fn = RENDER[step] || (H.scenes && H.scenes[step]);
     if (!fn) {                       /* 未知步骤（例如更新前的旧档）：回标题，不卡死 */
       S.step = 'title'; save();
@@ -445,6 +638,10 @@
     save();
     try { window.scrollTo(0, 0); } catch (e) {}
     fn();
+    if (keepDeath && S.deathPending && H.death) {
+      const dp = S.deathPending;
+      H.death.show({ ch: dp.ch, kind: dp.kind, cause: dp.cause, lesson: dp.lesson, deaths: (S.stats.chDeaths && S.stats.chDeaths[dp.ch]) || 1 });
+    }
     U.syncHud();
     guideSync();
   }
@@ -495,14 +692,17 @@
           '<div class="title-chaps" id="titleChaps">' + chapters + '</div>' +
           '<div class="title-sub">ELEMENTAL ALKEMY HOUSE · 12 NIGHTS · PROLOGUE / CHAPTERS 1–10 / FINALE</div>' +
           '<div class="title-tag">三足屋的火，连着白垩村的窑；第七页上，还空着你的名字</div>' +
+          '<div class="title-narr" id="titleNarr" role="button" tabindex="0" aria-label="标题旁白，点一下换一句"><span class="tn-who">旁白</span><span class="tn-txt"></span></div>' +
           '<div class="title-actions">' +
             '<button class="btn primary" id="btnNew" type="button">' + U.icon('flame') + ' 第一次敲三足屋的门 <small>从序章开始 · 约 4–5 小时</small></button>' +
             (hasSave ? '<button class="btn ghost" id="btnContinue" type="button">' + U.icon('rewind') + ' 续夜 · 接着走 <small>' + contLabel + '</small></button>' : '') +
+            '<button class="btn ghost" id="btnChaps" type="button">' + U.icon('chapters') + ' 章节选择 <small>12 夜总目 · 已通关章可重玩</small></button>' +
             '<button class="btn ghost" id="btnSaves" type="button">' + U.icon('save') + ' 存档 / 读档 <small>3 个手动存档位 · 导入导出</small></button>' +
           '</div>' +
           '<div class="title-notes">' +
             '<span>中式民俗化学恐怖 · 十二夜完整版（' + doneCount + ' / 12 已通关）</span><span>氯硫氮 · 电化学 · 结构 · 反应原理 · 水溶液 · 有机 · 化工 · 高考模拟</span><span>手记会自动记下方程式</span>' +
             '<label><input type="checkbox" id="optFlash"' + (S.settings.flash ? ' checked' : '') + '> 闪烁与惊吓提示</label>' +
+            '<label><input type="checkbox" id="optNarr"' + (S.settings.narr !== false ? ' checked' : '') + '> 恐怖旁白</label>' +
           '</div>' +
         '</div>' +
         '<div class="title-vline">雨夜三更，铜锁生绿。<b>谁让你点灯的？</b></div>' +
@@ -514,6 +714,34 @@
       S.settings.flash = !!opt.checked; save(); U.syncHud();
       audio.sfx('ui');
     });
+    const optN = $('#optNarr');
+    if (optN) optN.addEventListener('change', function () {
+      unlockAudio();
+      S.settings.narr = !!optN.checked; save(); U.syncHud();
+      if (H.narr) { H.narr.setEnabled(S.settings.narr); if (S.settings.narr) playTitleNarr(tnI); }
+      audio.sfx('ui');
+    });
+    /* 标题旁白：字幕常显，首次手势后自动念当前句；点一下换下一句 */
+    const TN = (D.narr && D.narr.title) || [];
+    const tnEl = $('#titleNarr'), tnTxt = tnEl ? $('.tn-txt', tnEl) : null;
+    let tnI = 0;
+    function playTitleNarr(i) {
+      if (!tnEl || !TN.length) return;
+      tnI = ((i % TN.length) + TN.length) % TN.length;
+      if (tnTxt) tnTxt.textContent = TN[tnI].text;
+      tnEl.classList.add('on');
+      if (H.narr && S.settings.narr !== false) H.narr.speak(TN[tnI].text, { src: 'title', i: tnI });
+    }
+    if (TN.length) {
+      playTitleNarr(0);
+      if (tnEl) {
+        const nxt = function () { unlockAudio(); audio.sfx('ui'); playTitleNarr(tnI + 1); };
+        tnEl.addEventListener('click', nxt);
+        tnEl.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); nxt(); } });
+      }
+    }
+    const bc0 = $('#btnChaps');
+    if (bc0) bc0.addEventListener('click', function () { unlockAudio(); audio.sfx('ui'); if (H.chaps) H.chaps.open(); });
     $$('.tchap').forEach(function (b) {
       b.addEventListener('click', function () {
         const i = Number(b.getAttribute('data-ch'));
@@ -725,14 +953,11 @@
         msg.textContent = '对上了：第' + r.n + '条「' + r.title + '」——' + D.rulePairs.filter(function (e) { return e.id === eid; })[0].eTitle + '。';
         refreshCount();
       } else {
-        if (ec) {
-          ec.classList.remove('wrong'); void ec.offsetWidth; ec.classList.add('wrong');
-          setTimeout(function () { ec.classList.remove('wrong'); }, 600);
-        }
+        /* 错答即死：夜规配错，檐下的灯立刻灭 */
         audio.sfx('wrong');
-        if (U.jumpscare) U.jumpscare({ slot: 'rule', pool: ['effigy', 'shadow'], cap: 'light' });
-        msg.className = 'rules-msg bad';
-        msg.textContent = D.ruleWrong[rid] || '这条对不上。再看一眼这段经历里最扎眼的变化。';
+        const pair = D.rulePairs.filter(function (e) { return e.id === rid; })[0] || {};
+        const txt = D.ruleWrong[rid] || '这条对不上。这段经历里最扎眼的变化，不是它。';
+        die({ ch: 1, kind: 'rule', cause: txt, lesson: '第' + r.n + '条「' + r.title + '」配的是「' + (pair.eTitle || '') + '」——' + r.text });
       }
       guideSync();
     }
@@ -809,7 +1034,7 @@
 
     const root = $('.scene-hold'), ui = $('#holdUi'), btn = $('#breathBtn'), nextBtn = $('#holdNext');
     const HOLD_MS = 1400;
-    let holding = false, val = done ? 1 : 0, raf = 0, last = 0, finished = done, failTimer = null;
+    let holding = false, val = done ? 1 : 0, raf = 0, last = 0, finished = done, failTimer = null, downAt = 0, baseVal = 0;
     function paint(v) {
       val = Math.max(0, Math.min(1, v));
       root.style.setProperty('--hold', val.toFixed(3));
@@ -852,13 +1077,11 @@
         $('#holdStateB').textContent = '按住 · 屏息';
         $('#holdStateT').textContent = '再来。按住不放，等铜绿退到锁缝里再松手。';
       }, 2400);
-      S.stats.wrong++; save();
     }
     function tick(now) {
       if (!holding) return;
-      if (!last) last = now;
-      const dt = Math.min(64, now - last); last = now;
-      const nv = Math.min(1, val + dt / HOLD_MS);
+      /* 按真实按住时长计时（不随帧率波动）：按住 HOLD_MS 毫秒即算屏息到位 */
+      const nv = Math.min(1, baseVal + Math.max(0, now - downAt) / HOLD_MS);
       paint(nv);
       $('#holdStateT').textContent = nv < 0.45 ? '铜绿还在往指尖爬……别松。' : nv < 0.85 ? '它在往上够，稳住，别换气。' : '快到头了……再憋半口气。';
       if (nv >= 1) { complete(); return; }
@@ -870,6 +1093,7 @@
       if (e && e.preventDefault) e.preventDefault();
       if (e && e.pointerId !== undefined && btn.setPointerCapture) { try { btn.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ } }
       holding = true; last = 0;
+      downAt = performance.now(); baseVal = val;
       root.classList.add('hold-holding'); btn.classList.add('holding');
       ui.classList.remove('gasp');
       $('#holdStateB').textContent = '屏息中';
@@ -1018,22 +1242,13 @@
         later(function () { artEl.classList.remove('fizz'); artEl.classList.add('solved'); audio.sfx('chime'); }, 1150);
         later(function () { setFooterSolved(); }, 1500);
       } else {
-        const txt = d.wrong[k + '|' + m] || '什么也没发生。换一瓶、换一种手法再想。';
+        /* 错答即死：铜锁除锈选错药水或手法，铜绿顺着指尖爬上来 */
+        const txt = d.wrong[k + '|' + m] || '什么也没发生。药水顺着锁面淌下去，锈一点没动。';
         const dangerous = (m === 'soak' && (k === 'HCl' || k === 'H2SO4'));
-        const map = d.wrongSfx || {};
-        let sname = map[k];
-        if (!sname || sname === 'warn') sname = dangerous ? 'hurt' : (m === 'soak' ? 'thud' : 'wrong');
-        audio.sfx(sname);
-        if (dangerous) { U.flash('red'); U.shake($('.scene-lock'), 'shake-hard'); audio.setTension(3); }
-        if (U.jumpscare) U.jumpscare({ slot: 'lock', pool: ['peek', 'effigy'], cap: 'light' });
-        res.className = 'pz-result bad';
-        res.innerHTML = '<b>不对。</b>' + txt;
-        artEl.classList.remove('bad', 'scrub', 'fizz');
-        void artEl.offsetWidth;
-        artEl.classList.add('bad');
-        if (m === 'scrape' || k === 'AgNO3') artEl.classList.add('scrub');
-        later(function () { artEl.classList.remove('bad', 'scrub'); }, 900);
-        S.stats.wrong++; save();
+        audio.sfx(dangerous ? 'hurt' : 'wrong');
+        if (dangerous) U.flash('red');
+        U.shake($('.scene-lock'), 'shake-hard');
+        die({ ch: 1, kind: 'lock', cause: txt, lesson: '正确解法：' + (d.hints[1] || d.hints[0] || '') + ' 原理：' + (d.hints[0] || '') });
       }
     });
   }
@@ -1149,19 +1364,11 @@
         later(function () { artEl.classList.remove('spraying'); artEl.classList.add('win-revealed'); audio.sfx('chime'); U.flash('amber'); audio.setTension(3); }, 460);
         later(function () { enterWinChoice(); }, 2400);
       } else {
-        busy = true;
-        const txt = d.wrong[k] || '喷上去，什么也没显出来。';
-        artEl.classList.add('missed');
+        /* 错答即死：喷错一瓶，窗上的东西转过头来 */
+        const txt = d.wrong[k] || '喷上去，什么也没显出来。窗玻璃里的影子动了一下。';
         audio.sfx('wrong');
-        if (U.jumpscare) U.jumpscare({ slot: 'winSpray', pool: ['glass', 'peek'], cap: 'mid' });
-        st.className = 'win-status bad';
-        st.innerHTML = '<b>没成。</b>' + txt;
-        U.shake(sheet, 'shake-soft');
-        S.stats.wrong++; save();
-        later(function () {
-          const cur = $('#winArt'); if (cur) cur.classList.remove('missed');
-          busy = false;
-        }, 560);
+        U.shake(sheet, 'shake-hard');
+        die({ ch: 1, kind: 'winSpray', cause: txt, lesson: '正确做法：' + (d.hints.join(' ')) });
       }
     });
   }
@@ -1200,13 +1407,12 @@
           S.sub.win = 'outro'; save();
           later(function () { startWinOutro(); }, 950);
         } else {
-          b.disabled = true;
+          /* 错答即死：夜规第四条选错回应，玻璃里的倒影先动了 */
+          const txt = c.wrong[k] || '不对。夜规第四条不是这么写的。';
           audio.sfx('hurt'); U.flash('red');
           U.shake(box, 'shake-hard');
-          if (U.jumpscare) U.jumpscare({ slot: 'winChoice', pool: ['pale', 'glass'], cap: 'heavy' });
-          const artEl = $('#winArt'); if (artEl) { artEl.classList.add('missed'); later(function () { artEl.classList.remove('missed'); }, 480); }
-          fb.textContent = c.wrong[k] || '不对。再想想夜规第四条。';
-          S.stats.wrong++; save();
+          const stare = (c.opts.filter(function (o) { return o.k === 'stare'; })[0] || {}).label || '盯住玻璃里的倒影，绝不回头';
+          die({ ch: 1, kind: 'winChoice', cause: txt, lesson: '夜规第四条「' + D.rules.mirror.title + '」：' + D.rules.mirror.text + ' 正确回应：' + stare + '。' });
         }
       });
     });
@@ -1341,18 +1547,14 @@
         later(function () { audio.sfx('chime'); U.flash('amber'); }, 1900);
         later(function () { setFooterSolved(); }, 900);
       } else {
+        /* 错答即死：听名门选错药水或手法，铁牌上的红字渗出来 */
         const key = k + '|' + m;
-        const txt = d.wrong[key] || (d.hintsAfterFail && d.hintsAfterFail[k]) || '什么也没发生。再想想：铁牌上只有单质铁。';
+        const txt = d.wrong[key] || (d.hintsAfterFail && d.hintsAfterFail[k]) || '什么也没发生。铁牌上的字被抹掉了。';
         const harsh = (k === 'HCl' && m === 'soak');
-        audio.sfx(harsh ? 'hurt' : 'thud');
-        if (harsh) { U.flash('red'); audio.setTension(3); }
-        if (U.jumpscare) U.jumpscare({ slot: 'cu', pool: ['patina', 'peek'], cap: 'mid' });
-        res.className = 'pz-result bad';
-        res.innerHTML = '<b>不对。</b>' + txt;
-        artEl.classList.remove('wronging'); void artEl.offsetWidth; artEl.classList.add('wronging');
-        later(function () { artEl.classList.remove('wronging'); }, 600);
-        if (hintLv === 1) { /* 第一次错后可再点提示拿到针对本瓶的说明 */ }
-        S.stats.wrong++; save();
+        audio.sfx(harsh ? 'hurt' : 'wrong');
+        if (harsh) U.flash('red');
+        U.shake(sheet, 'shake-hard');
+        die({ ch: 1, kind: 'cu', cause: txt, lesson: '正确原理：铁牌上只有单质铁，用 CuSO₄ 溶液 + 快浸：Fe + Cu²⁺ = Fe²⁺ + Cu。' + (d.hints.join(' ')) });
       }
     });
   }
@@ -1553,36 +1755,9 @@
         else later(function () { setBusy(false); }, 640);
       } else {
         const txt = p.wrong[k] || '药水泼上去，什么也没发生。';
-        S.stats.wrong++; S.stats.wrongBoss = (S.stats.wrongBoss || 0) + 1;
-        B.pressure++;
-        renderPress();
-        let line = txt, tone = 'bad', hold = false;
-        if (U.jumpscare) U.jumpscare({ slot: 'boss', pool: ['hand', 'mask'], cap: 'mid' });
-        if (B.pressure >= d.pressureMax) {
-          line = d.surgeLines[surgeN % d.surgeLines.length]; surgeN++;
-          B.surgeN = surgeN;
-          B.pressure = 0; renderPress();
-          B.flame = Math.max(0, B.flame - 1); renderFlame();
-          audio.sfx('hurt'); U.flash('red'); U.shake(root, 'shake-hard');
-          if (B.flame <= 0) {
-            setQuip(d.name + ' · 门息', d.flameOut, 'bad');
-            audio.sfx('lampOut'); U.flash('dark');
-            save();
-            later(function () {
-              B.flame = 1; renderFlame(); save();
-              audio.sfx('lampOn'); U.flash('amber');
-              setQuip(d.name + ' · ' + ph().name, ph().enterLine, '');
-              setBusy(false);
-            }, 2500);
-            return;
-          }
-        } else {
-          audio.sfx('wrong'); U.shake(quipEl, 'shake-soft');
-        }
-        audio.setTension(4 + B.p * 0.6 + B.pressure * 0.3);
-        setQuip(d.name + ' · 门息', line, tone);
-        save();
-        later(function () { setBusy(false); }, 650);
+        audio.sfx('wrong'); U.flash('red'); U.shake(root, 'shake-hard');
+        if (H.core && H.core.dieBoss) H.core.dieBoss(1, p, txt, k);
+        return;
       }
     }
     function throwReagent(k, btn) {
@@ -1692,12 +1867,12 @@
             save();
             guideSync();
           } else {
-            b.classList.add('wrong'); b.disabled = true;
-            fb.style.display = ''; fb.className = 'quiz-fb bad'; fb.textContent = '不对。' + o.why;
+            const okO = L.opts.filter(function (x) { return x.ok; })[0] || {};
             audio.sfx('wrong'); U.shake(card, 'shake-soft');
-            if (U.jumpscare) U.jumpscare({ slot: 'quiz', pool: ['mask', 'pale', 'patina'], cap: 'heavy' });
-            S.stats.wrong++; save();
-            guideSync();
+            if (H.core && H.core.dieQuiz) {
+              H.core.dieQuiz(1, o.why, (okO.t || '') + '。' + (okO.why || ''));
+            }
+            return;
           }
         });
       });
@@ -1772,7 +1947,7 @@
     const stats = stat(S.notes.length + ' / ' + MAX_NOTES, '手记笔记') +
       stat(S.clues.length + ' / ' + MAX_CLUES, '线索') +
       stat('3 / 3', '回魂灯') +
-      stat(String(S.stats.wrong || 0), '试错次数') +
+      stat(String(S.stats.deaths || 0), '死亡次数') +
       stat(String(S.stats.hints || 0), '用过的提示') +
       stat(mins + ' 分', '守夜用时');
     const next = '<div class="end-next"><small>下一章 · 第二章</small><b>' + D.chapter.next + '</b><span>白垩村的石灰窑哑了三天：只吐白气，不出石灰。井水发涩，守窑人抱着冷窑不肯走，梁下还钉着第二块“三更”铜牌。</span></div>';
@@ -1851,6 +2026,23 @@
       unlockAudio(); audio.sfx('ui');
       if (H.saves) H.saves.open();
     });
+    /* 旁白开关：独立于环境音；关闭立刻停语音，字幕照常 */
+    $('#btnNarr').addEventListener('click', function () {
+      unlockAudio();
+      S.settings.narr = S.settings.narr === false;   /* true → false，false → true */
+      if (H.narr) { H.narr.setEnabled(S.settings.narr); if (S.settings.narr && S.step !== 'title') { /* 下一句起生效 */ } }
+      save(); U.syncHud();
+      const optN = $('#optNarr'); if (optN) optN.checked = !!S.settings.narr;
+      audio.sfx('ui');
+      U.toast(S.settings.narr ? '恐怖旁白已开：旁白句会自动念出来，音量跟随总音量。' : '恐怖旁白已关：只留字幕，不再出声。', 2200);
+    });
+    /* 左上章节徽章：随时打开章节选择（不丢当前进度） */
+    $('#btnChapters').addEventListener('click', function () {
+      if (S.atTitle || S.step === 'title') return;
+      unlockAudio(); audio.sfx('page');
+      if (H.chaps) H.chaps.open();
+    });
+    $('#btnExitReplay').addEventListener('click', function () { unlockAudio(); exitReplay(); });
     $('#btnFlash').addEventListener('click', function () {
       unlockAudio();
       S.settings.flash = !S.settings.flash; save(); U.syncHud(); audio.sfx('ui');
@@ -1891,6 +2083,7 @@
       if (back) back.click();
     });
     U.initShell();
+    if (H.chaps) { H.chaps.setOnOpen(gotoFromList); H.chaps.bind(); }
     const gSkip = $('#guideSkip'); if (gSkip) gSkip.addEventListener('click', guideSkip);
     const gAgain = $('#btnGuideAgain'); if (gAgain) gAgain.addEventListener('click', guideReset);
     const bTitle = $('#btnBookTitle'); if (bTitle) bTitle.addEventListener('click', function () { if (!S) return; audio.sfx('ui'); toTitle(); });
@@ -1902,15 +2095,18 @@
     });
     const loaded = load();
     if (!loaded) {
-      S = defaultState(); save();
+      S = defaultState(); S.unlocked = (H.chaps && H.chaps.mergeUnlocked) ? H.chaps.mergeUnlocked([0]) : [0];
+      save();
       renderTitle();
     } else if (loaded.step === 'title' || loaded.atTitle) {
-      S = loaded; renderTitle();
+      S = loaded; if (H.chaps) H.chaps.sync(S); renderTitle();
     } else {
       /* 新档 step 为 p0_* / c2_* / f3_* / ch1_card / done（第一章通关卡）等，均由 enterStep 分发；
          旧版 v1935 的 done 存档迁移为「第一章通关 + 解锁第二章」；c3 三段档迁移为「第二章通关 + 解锁第三章」；终章草稿档迁移为「第三至十章记通关 + 进入终章《第七页 · 最后一夜》」 */
-      S = loaded; enterStep(S.step);
+      S = loaded; if (H.chaps) H.chaps.sync(S);
+      enterStep(S.step, !!S.deathPending);
     }
+    if (H.narr && S) H.narr.setEnabled(S.settings.narr !== false);
     U.syncHud();
   }
 
@@ -1931,7 +2127,18 @@
     stepLabel: stepLabel,
     normalize: normalize,
     replaceState: function (obj) { S = obj; save(); },
-    hasStep: function (s) { return !!(RENDER[s] || (H.scenes && H.scenes[s])); }
+    hasStep: function (s) { return !!(RENDER[s] || (H.scenes && H.scenes[s])); },
+    /* 错答即死 / 重来本章 / 章节选择 */
+    die: die, dieLab: dieLab, dieBoss: dieBoss, dieQuiz: dieQuiz,
+    labLesson: labLesson,
+    retryChapter: retryChapter,
+    chapterStartStep: chapterStartStep,
+    inProgressChapter: inProgressChapter,
+    gotoFromList: gotoFromList,
+    exitReplay: exitReplay,
+    continueCurrent: continueCurrent,
+    resetChapter: resetChapter,
+    snapshotBase: snapshotBase
   };
 
   /* 调试 / 自动化测试接口 */

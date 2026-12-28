@@ -283,16 +283,13 @@
         }
         H.core.later(function () { renderC2Lab(slot, cfg, artFn); }, 1050);
       } else {
+        /* 错答即死 */
         const key = badRow ? (badRow.id + ':' + picks[badRow.id]) : picks.main;
-        const txt = (st.wrong && st.wrong[key]) || '不对。现象没有朝你想的方向变——再想想这一步要解决什么。';
+        const txt = (st.wrong && st.wrong[key]) || '不对。现象没有朝你想的方向变——这一步问的不是它。';
         audio.sfx('wrong');
-        if (U.jumpscare && cfg.wrongJump) U.jumpscare(cfg.wrongJump);
-        res.className = 'pz-result bad';
-        res.innerHTML = '<b>不对。</b>' + txt;
         U.shake(sheet, 'shake-soft');
-        const artEl = $('#c2Art'); if (artEl) U.shake(artEl, 'shake-soft');
-        const ss = S(); ss.stats.wrong++; H.core.save();
-        busy = false;
+        H.core.dieLab(2, st, txt);
+        return;
       }
     });
     H.core.guideSync();

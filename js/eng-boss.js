@@ -207,38 +207,12 @@
           if (B.hp <= 0) later(function () { breakPhase(); }, 860);
           else later(function () { setBusy(false); }, 650);
         } else {
+          /* 错答即死：Boss 泼错一瓶，灯灭人亡；不再累计“门息”后原地重试 */
           const txt = p.wrong[k] || '泼上去，什么也没发生。';
-          const st = S();
-          st.stats.wrong++; st.stats.wrongBoss = (st.stats.wrongBoss || 0) + 1;
-          B.pressure++;
-          renderPress();
-          let line = txt, tone = 'bad';
-          if (U.jumpscare) U.jumpscare({ slot: 'x' + ch + 'boss', pool: g.peak.pool, cap: 'mid' });
-          if (B.pressure >= d.pressureMax) {
-            line = d.surgeLines[surgeN % d.surgeLines.length]; surgeN++;
-            B.surgeN = surgeN;
-            B.pressure = 0; renderPress();
-            B.flame = Math.max(0, B.flame - 1); renderFlame();
-            audio.sfx('hurt'); U.flash('red'); U.shake(root, 'shake-hard');
-            if (B.flame <= 0) {
-              setQuip(d.name + ' · ' + d.pressLabel, d.flameOut, 'bad');
-              audio.sfx('lampOut'); U.flash('dark');
-              H.core.save();
-              later(function () {
-                B.flame = 1; renderFlame(); H.core.save();
-                audio.sfx('lampOn'); U.flash('amber');
-                setQuip(d.name + ' · ' + ph().name, ph().enterLine, '');
-                setBusy(false);
-              }, 2500);
-              return;
-            }
-          } else {
-            audio.sfx('wrong'); U.shake(quipEl, 'shake-soft');
-          }
-          audio.setTension(4 + B.p * 0.6 + B.pressure * 0.3);
-          setQuip(d.name + ' · ' + d.pressLabel, line, tone);
-          H.core.save();
-          later(function () { setBusy(false); }, 650);
+          audio.sfx('wrong');
+          U.shake(root, 'shake-hard'); U.flash('red');
+          H.core.dieBoss(ch, p, txt, k);
+          return;
         }
       }
       function throwReagent(k, btn) {

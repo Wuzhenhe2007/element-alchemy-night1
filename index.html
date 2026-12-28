@@ -37,9 +37,10 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="shortcut icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="css/base.css?v=night1-20270102-c14">
-<link rel="stylesheet" href="css/scenes.css?v=night1-20270102-c14">
-<link rel="stylesheet" href="css/saves.css?v=night1-20270102-c14">
+<link rel="stylesheet" href="css/base.css?v=night1-20270102-c15">
+<link rel="stylesheet" href="css/scenes.css?v=night1-20270102-c15">
+<link rel="stylesheet" href="css/saves.css?v=night1-20270102-c15">
+<link rel="stylesheet" href="css/death.css?v=night1-20270102-c15">
 <script>
 /* manifest 只在 http(s) 下挂载：本地 file:// 打开不会因跨源读取 manifest 报控制台错误 */
 (function () {
@@ -128,6 +129,47 @@
     </div>
   </section>
 
+  <!-- 永久章节选择面板（序章 + 第一至十章 + 终章 · 12 项） -->
+  <div id="chapScrim"></div>
+  <section id="chapPanel" role="dialog" aria-modal="true" aria-label="章节选择" aria-hidden="true">
+    <div class="cp-head">
+      <div><div class="cp-kicker">守夜夜记 · 十二夜总目</div><h2>章节选择</h2></div>
+      <button class="cp-close" id="cpClose" type="button" aria-label="关闭章节选择">×</button>
+    </div>
+    <div class="cp-sub" id="cpSub"></div>
+    <div class="cp-body" id="cpList"></div>
+    <div class="cp-foot">
+      <button class="btn small ghost" id="cpTitle" type="button">回标题</button>
+      <button class="btn small" id="cpContinue" type="button">继续当前故事</button>
+      <button class="btn small ghost" id="cpExitReplay" type="button">退出重玩 · 回原进度</button>
+      <span class="cp-foot-note">通关过的章永久可重玩；未解锁的章要先过上一夜</span>
+    </div>
+  </section>
+
+  <!-- 错答处决 · 死亡结算层 -->
+  <div id="death" role="dialog" aria-modal="true" aria-label="你死了" aria-hidden="true">
+    <div class="dt-fx" aria-hidden="true">
+      <div class="dt-maw"></div>
+      <div class="dt-flash"></div>
+      <div class="dt-crack"></div>
+    </div>
+    <div class="dt-box">
+      <div class="dt-kicker">一步错 · 灯火灭</div>
+      <h2 class="dt-title" id="dtTitle">你死了</h2>
+      <div class="dt-count" id="dtCount"></div>
+      <div class="dt-narr" id="dtNarr"></div>
+      <div class="dt-grid">
+        <div class="dt-row dt-cause"><b>死因</b><span id="dtCause"></span></div>
+        <div class="dt-row dt-lesson"><b>本可以怎么走</b><span id="dtLesson"></span></div>
+      </div>
+      <div class="dt-note">这一步选错，林昭就没有走出去。<b>本章进度已抹去</b>：手记、线索、Boss 血量与压力、回魂灯与实验进度全部回到本章开头。已通关的章节与永久解锁不会丢。</div>
+      <div class="dt-actions">
+        <button class="btn danger" id="dtRetry" type="button">重来本章</button>
+        <button class="btn ghost" id="dtChaps" type="button">章节列表</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 通用确认框 -->
   <div id="modal" role="dialog" aria-modal="true">
     <div class="modal-box">
@@ -151,41 +193,46 @@
   </noscript>
 </div>
 
-<script src="js/data.js?v=night1-20270102-c14"></script>
-<script src="js/data-c2.js?v=night1-20270102-c14"></script>
-<script src="js/data-f3.js?v=night1-20270102-c14"></script>
-<script src="js/data-g0.js?v=night1-20270102-c14"></script>
-<script src="js/data-g3.js?v=night1-20270102-c14"></script>
-<script src="js/data-g4.js?v=night1-20270102-c14"></script>
-<script src="js/data-g5.js?v=night1-20270102-c14"></script>
-<script src="js/data-g6.js?v=night1-20270102-c14"></script>
-<script src="js/data-g7.js?v=night1-20270102-c14"></script>
-<script src="js/data-g8.js?v=night1-20270102-c14"></script>
-<script src="js/data-g9.js?v=night1-20270102-c14"></script>
-<script src="js/data-g10.js?v=night1-20270102-c14"></script>
-<script src="js/data-fin.js?v=night1-20270102-c14"></script>
-<script src="js/art-scenes.js?v=night1-20270102-c14"></script>
-<script src="js/art-rooms.js?v=night1-20270102-c14"></script>
-<script src="js/art-final.js?v=night1-20270102-c14"></script>
-<script src="js/art-p0.js?v=night1-20270102-c14"></script>
-<script src="js/art-ch2.js?v=night1-20270102-c14"></script>
-<script src="js/art-f3.js?v=night1-20270102-c14"></script>
-<script src="js/art-gen.js?v=night1-20270102-c14"></script>
-<script src="js/art-gboss.js?v=night1-20270102-c14"></script>
-<script src="js/art-boss.js?v=night1-20270102-c14"></script>
-<script src="js/art-faces.js?v=night1-20270102-c14"></script>
-<script src="js/art-gfaces.js?v=night1-20270102-c14"></script>
-<script src="js/audio.js?v=night1-20270102-c14"></script>
-<script src="js/ui.js?v=night1-20270102-c14"></script>
-<script src="js/ch-p0.js?v=night1-20270102-c14"></script>
-<script src="js/ch-c2.js?v=night1-20270102-c14"></script>
-<script src="js/ch-c2-boss.js?v=night1-20270102-c14"></script>
-<script src="js/ch-f3.js?v=night1-20270102-c14"></script>
-<script src="js/ch-f3-boss.js?v=night1-20270102-c14"></script>
-<script src="js/ch-fin.js?v=night1-20270102-c14"></script>
-<script src="js/eng-boss.js?v=night1-20270102-c14"></script>
-<script src="js/eng-ch.js?v=night1-20270102-c14"></script>
-<script src="js/saves.js?v=night1-20270102-c14"></script>
-<script src="js/main.js?v=night1-20270102-c14"></script>
+<script src="js/data.js?v=night1-20270102-c15"></script>
+<script src="js/data-c2.js?v=night1-20270102-c15"></script>
+<script src="js/data-f3.js?v=night1-20270102-c15"></script>
+<script src="js/data-g0.js?v=night1-20270102-c15"></script>
+<script src="js/data-g3.js?v=night1-20270102-c15"></script>
+<script src="js/data-g4.js?v=night1-20270102-c15"></script>
+<script src="js/data-g5.js?v=night1-20270102-c15"></script>
+<script src="js/data-g6.js?v=night1-20270102-c15"></script>
+<script src="js/data-g7.js?v=night1-20270102-c15"></script>
+<script src="js/data-g8.js?v=night1-20270102-c15"></script>
+<script src="js/data-g9.js?v=night1-20270102-c15"></script>
+<script src="js/data-g10.js?v=night1-20270102-c15"></script>
+<script src="js/data-fin.js?v=night1-20270102-c15"></script>
+<script src="js/data-narr.js?v=night1-20270102-c15"></script>
+<script src="js/narr-manifest.js?v=night1-20270102-c15"></script>
+<script src="js/narrator.js?v=night1-20270102-c15"></script>
+<script src="js/art-scenes.js?v=night1-20270102-c15"></script>
+<script src="js/art-rooms.js?v=night1-20270102-c15"></script>
+<script src="js/art-final.js?v=night1-20270102-c15"></script>
+<script src="js/art-p0.js?v=night1-20270102-c15"></script>
+<script src="js/art-ch2.js?v=night1-20270102-c15"></script>
+<script src="js/art-f3.js?v=night1-20270102-c15"></script>
+<script src="js/art-gen.js?v=night1-20270102-c15"></script>
+<script src="js/art-gboss.js?v=night1-20270102-c15"></script>
+<script src="js/art-boss.js?v=night1-20270102-c15"></script>
+<script src="js/art-faces.js?v=night1-20270102-c15"></script>
+<script src="js/art-gfaces.js?v=night1-20270102-c15"></script>
+<script src="js/audio.js?v=night1-20270102-c15"></script>
+<script src="js/ui.js?v=night1-20270102-c15"></script>
+<script src="js/ch-p0.js?v=night1-20270102-c15"></script>
+<script src="js/ch-c2.js?v=night1-20270102-c15"></script>
+<script src="js/ch-c2-boss.js?v=night1-20270102-c15"></script>
+<script src="js/ch-f3.js?v=night1-20270102-c15"></script>
+<script src="js/ch-f3-boss.js?v=night1-20270102-c15"></script>
+<script src="js/ch-fin.js?v=night1-20270102-c15"></script>
+<script src="js/eng-boss.js?v=night1-20270102-c15"></script>
+<script src="js/eng-ch.js?v=night1-20270102-c15"></script>
+<script src="js/saves.js?v=night1-20270102-c15"></script>
+<script src="js/chaps.js?v=night1-20270102-c15"></script>
+<script src="js/death.js?v=night1-20270102-c15"></script>
+<script src="js/main.js?v=night1-20270102-c15"></script>
 </body>
 </html>

@@ -278,16 +278,13 @@
             if (S().step === 'x' + ch + '_l' + idx) renderGLab(ch, idx);
           }, 1150);
         } else {
+          /* 错答即死：不再给红字继续选。归零本章 + 处决演出 + 死亡结算 */
           const key = badRow ? (badRow.id + ':' + picks[badRow.id]) : picks.main;
-          const txt = (st.wrong && st.wrong[key]) || '不对。现象没有朝你想的方向变——再想想这一步要问的是什么。';
+          const txt = (st.wrong && st.wrong[key]) || '不对。现象没有朝你想的方向变——这一步问的不是它。';
           audio.sfx('wrong');
-          if (U.jumpscare && cfg.wrongJump) U.jumpscare(cfg.wrongJump);
-          res.className = 'pz-result bad';
-          res.innerHTML = '<b>不对。</b>' + txt;
           U.shake(sheet, 'shake-soft');
-          const artEl = $('#gArt'); if (artEl) U.shake(artEl, 'shake-soft');
-          S().stats.wrong++; H.core.save();
-          busy = false;
+          H.core.dieLab(ch, st, txt);
+          return;
         }
       });
       H.core.guideSync();
@@ -364,7 +361,7 @@
       const stats = stat(s.notes.length + ' / ' + Object.keys(D.notes).length, '手记笔记') +
         stat(s.clues.length + ' / ' + D.clueOrder.length, '线索') +
         stat(String((g.labs.filter(function (_, i) { return s.sub['x' + ch] && s.sub['x' + ch].labs && s.sub['x' + ch].labs['l' + i] && (s.sub['x' + ch].labs['l' + i].stage >= g.labs[i].steps.length); }).length) || 0) + ' / 3', '本章实验') +
-        stat(String(s.stats.wrong || 0), '累计试错') +
+        stat(String(s.stats.deaths || 0), '死亡次数') +
         stat(mins + ' 分', '守夜用时');
       U.setScene('ending',
         '<div class="scene scene-ending end-done scene-f3end scene-gx' + ch + '" style="--g-a:' + g.accent + ';--g-b:' + g.accent2 + '">' +

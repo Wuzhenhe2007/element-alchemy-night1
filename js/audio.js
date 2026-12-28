@@ -333,12 +333,14 @@
   A.setMuted = function (m) {
     muted = !!m;
     if (master && ctx) { const t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(muted ? 0.0001 : Math.max(0.0001, vol * .9), t, .05); }
+    if (H.narr && H.narr.applySettings) { try { H.narr.applySettings(); } catch (e) { /* 旁白不影响主音频 */ } }
     return muted;
   };
   A.isMuted = function () { return muted; };
   A.setVolume = function (v) {
     vol = Math.max(0, Math.min(1, Number(v) || 0));
     if (master && ctx && !muted) { const t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(vol * .9, t, .05); }
+    if (H.narr && H.narr.applySettings) { try { H.narr.applySettings(); } catch (e) { /* 旁白不影响主音频 */ } }
     return vol;
   };
   A.getVolume = function () { return vol; };
@@ -469,6 +471,17 @@
       case 'glow': [62, 66, 69, 74, 78, 81].forEach(function (n, i) { boxNote(n, t + i * .12, .9, 0, .9); }); noise(t, 1.6, 'highpass', 4200, 5200, .03); break;
       case 'ember':
         noise(t, .28, 'bandpass', 1900, 900, .08, 2.2); tone(t, 'sine', 240, 120, .18, .06); tone(t + .1, 'sine', 150, 80, .2, .05);
+        break;
+      /* 错答即死：玻璃炸裂 + 低吼下坠 + 灯丝断掉 */
+      case 'death':
+        noise(t, .3, 'highpass', 5600, 1300, .32, .8);
+        noise(t + .03, .5, 'bandpass', 2800, 900, .16, 3);
+        tone(t, 'sawtooth', 150, 36, .8, .14); tone(t + .02, 'sine', 120, 26, 1.3, .62);
+        noise(t + .06, .95, 'lowpass', 640, 70, .4);
+        [1760, 2280, 2910].forEach(function (f) { tone(t + .04, 'square', f, f * .38, .3, .028); });
+        tone(t + .55, 'sine', 56, 28, 1.6, .3);
+        noise(t + .6, .7, 'bandpass', 700, 240, .14, 1.4);
+        A.silence(1500);
         break;
       default: tone(t, 'triangle', 440, 360, .08, .05);
     }

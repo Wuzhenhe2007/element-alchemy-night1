@@ -17,15 +17,17 @@
   U.initShell = function () {
     const hud = $('#hud');
     hud.innerHTML =
-      '<div class="hud-left"><span class="hud-night">第一夜</span><span class="hud-title">生锈的守门人</span></div>' +
+      '<button class="hud-left" id="btnChapters" type="button" aria-label="打开章节选择" title="章节选择 · 十二夜总目"><span class="hud-night">第一夜</span><span class="hud-title">生锈的守门人</span></button>' +
       '<div class="hud-right">' +
         '<button class="hud-btn" id="btnBook" type="button" aria-label="打开炼金手记">' + icon('note') + '<span>手记</span><span id="noteCount">0</span></button>' +
         '<button class="hud-btn" id="btnSavesHud" type="button" aria-label="打开存档与读档面板" title="手动存档 / 读档 / 导入导出">' + icon('save') + '<span>存档</span></button>' +
         '<button class="hud-btn" id="btnFlash" type="button" aria-label="切换闪烁强度" title="弱闪模式：减少强闪与震动">' + icon('eye') + '<span>弱闪</span></button>' +
+        '<button class="hud-btn on" id="btnNarr" type="button" aria-label="恐怖旁白开关" aria-pressed="true" title="恐怖旁白 开 / 关（只念旁白句，不念按钮与选项）">' + icon('voice') + '<span>旁白</span></button>' +
         '<div class="hud-vol">' +
           '<button class="hud-btn" id="btnMute" type="button" aria-label="静音" title="静音 / 恢复" aria-pressed="false">' + icon('sound') + '</button>' +
           '<input id="volRange" type="range" min="0" max="100" step="1" value="70" aria-label="音量">' +
         '</div>' +
+        '<button class="hud-btn" id="btnExitReplay" type="button" aria-label="退出重玩，回到原进度" title="退出重玩，回到原来的进度">' + icon('rewind') + '<span>退出重玩</span></button>' +
         '<button class="hud-btn" id="btnRestart" type="button" aria-label="重新开始这一夜">' + icon('rewind') + '<span>重开</span></button>' +
       '</div>';
 
@@ -95,6 +97,15 @@
     const ch = (H.data.chapters || [])[S.chapter || 0];
     if (ch) { const hn = $('.hud-night'), ht = $('.hud-title'); if (hn) hn.textContent = ch.night; if (ht) ht.textContent = ch.title; }
     const app = $('#app'); app.classList.toggle('reduce-flash', !S.settings.flash);
+    /* 旁白开关按钮：开=琥珀高亮；重玩态显示「退出重玩」 */
+    const bn = $('#btnNarr');
+    if (bn) {
+      const narrOn = S.settings.narr !== false;
+      bn.classList.toggle('on', narrOn);
+      bn.setAttribute('aria-pressed', narrOn ? 'true' : 'false');
+      bn.innerHTML = icon(narrOn ? 'voice' : 'voiceOff') + '<span>旁白</span>';
+    }
+    app.classList.toggle('is-replaying', !!(S.replay && S.replay.back));
   };
 
   U.markNewNote = function () {
@@ -253,6 +264,7 @@
   U.closeDlg = function () {
     dlgState = null;
     const d = $('#dlg'); if (d) d.classList.remove('on');
+    if (H.narr) H.narr.stop();
   };
   U.advance = function () {
     if (!dlgState) return;
@@ -301,6 +313,7 @@
       i++;
       if (i >= lines.length) {
         st.active = false; dlgState = null; dlg.classList.remove('on');
+        if (H.narr) H.narr.stop();
         if (done) done();
       } else show(false);
     };
@@ -316,6 +329,11 @@
       textEl.textContent = l.text;
       textEl.style.animation = 'none'; void textEl.offsetWidth; textEl.style.animation = '';
       idxEl.textContent = (i + 1) + ' / ' + lines.length;
+      /* 恐怖旁白：当前句是“旁白”才播（切句先停旧句）；读到角色台词时静默停掉旁白 */
+      if (H.narr) {
+        if (who === '旁白') H.narr.speak(l.text, { src: 'dlg', i: i });
+        else H.narr.stop();
+      }
       if (silent) return;   /* 读档恢复对话：只还原那一句文本，不重放突脸 / 音效 / 奖励回调 */
       if (l.fx && FX[l.fx]) FX[l.fx]();
       if (l.mood && H.audio.hasMood && H.audio.hasMood(l.mood)) {
