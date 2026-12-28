@@ -37,8 +37,9 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="shortcut icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="css/base.css?v=night1-20270102-c13">
-<link rel="stylesheet" href="css/scenes.css?v=night1-20270102-c13">
+<link rel="stylesheet" href="css/base.css?v=night1-20270102-c14">
+<link rel="stylesheet" href="css/scenes.css?v=night1-20270102-c14">
+<link rel="stylesheet" href="css/saves.css?v=night1-20270102-c14">
 <script>
 /* manifest 只在 http(s) 下挂载：本地 file:// 打开不会因跨源读取 manifest 报控制台错误 */
 (function () {
@@ -110,6 +111,23 @@
     <div class="book-foot"><span id="bookFootL">现象 · 方程式 · 一句话，都记在这里</span><span class="book-foot-right"><button class="book-guide-btn" id="btnBookTitle" type="button" title="回到标题选章；进度不会丢">标题 · 章节</button><button class="book-guide-btn" id="btnGuideAgain" type="button" title="重新打开游戏里的新手提示，不清空进度">重看新手引导</button><span class="book-foot-save">进度自动存在本机</span></span></div>
   </aside>
 
+  <!-- 手动存档 / 读档面板 -->
+  <div id="saveScrim"></div>
+  <section id="savePanel" role="dialog" aria-modal="true" aria-label="存档与读档" aria-hidden="true">
+    <div class="sp-head">
+      <div><div class="sp-kicker">守夜手记 · 手动存档</div><h2>存档 / 读档</h2></div>
+      <button class="sp-close" id="spClose" type="button" aria-label="关闭存档面板">×</button>
+    </div>
+    <div class="sp-sub" id="spAuto"></div>
+    <div class="sp-body" id="spSlots"></div>
+    <div class="sp-foot">
+      <button class="btn small" id="spExport" type="button">导出存档文件 .json</button>
+      <label class="btn small" for="spImportFile">导入存档文件</label>
+      <input id="spImportFile" type="file" accept=".json,application/json" hidden>
+      <span class="sp-foot-note">3 个独立手动存档位，与自动保存互不覆盖</span>
+    </div>
+  </section>
+
   <!-- 通用确认框 -->
   <div id="modal" role="dialog" aria-modal="true">
     <div class="modal-box">
@@ -133,40 +151,41 @@
   </noscript>
 </div>
 
-<script src="js/data.js?v=night1-20270102-c13"></script>
-<script src="js/data-c2.js?v=night1-20270102-c13"></script>
-<script src="js/data-f3.js?v=night1-20270102-c13"></script>
-<script src="js/data-g0.js?v=night1-20270102-c13"></script>
-<script src="js/data-g3.js?v=night1-20270102-c13"></script>
-<script src="js/data-g4.js?v=night1-20270102-c13"></script>
-<script src="js/data-g5.js?v=night1-20270102-c13"></script>
-<script src="js/data-g6.js?v=night1-20270102-c13"></script>
-<script src="js/data-g7.js?v=night1-20270102-c13"></script>
-<script src="js/data-g8.js?v=night1-20270102-c13"></script>
-<script src="js/data-g9.js?v=night1-20270102-c13"></script>
-<script src="js/data-g10.js?v=night1-20270102-c13"></script>
-<script src="js/data-fin.js?v=night1-20270102-c13"></script>
-<script src="js/art-scenes.js?v=night1-20270102-c13"></script>
-<script src="js/art-rooms.js?v=night1-20270102-c13"></script>
-<script src="js/art-final.js?v=night1-20270102-c13"></script>
-<script src="js/art-p0.js?v=night1-20270102-c13"></script>
-<script src="js/art-ch2.js?v=night1-20270102-c13"></script>
-<script src="js/art-f3.js?v=night1-20270102-c13"></script>
-<script src="js/art-gen.js?v=night1-20270102-c13"></script>
-<script src="js/art-gboss.js?v=night1-20270102-c13"></script>
-<script src="js/art-boss.js?v=night1-20270102-c13"></script>
-<script src="js/art-faces.js?v=night1-20270102-c13"></script>
-<script src="js/art-gfaces.js?v=night1-20270102-c13"></script>
-<script src="js/audio.js?v=night1-20270102-c13"></script>
-<script src="js/ui.js?v=night1-20270102-c13"></script>
-<script src="js/ch-p0.js?v=night1-20270102-c13"></script>
-<script src="js/ch-c2.js?v=night1-20270102-c13"></script>
-<script src="js/ch-c2-boss.js?v=night1-20270102-c13"></script>
-<script src="js/ch-f3.js?v=night1-20270102-c13"></script>
-<script src="js/ch-f3-boss.js?v=night1-20270102-c13"></script>
-<script src="js/ch-fin.js?v=night1-20270102-c13"></script>
-<script src="js/eng-boss.js?v=night1-20270102-c13"></script>
-<script src="js/eng-ch.js?v=night1-20270102-c13"></script>
-<script src="js/main.js?v=night1-20270102-c13"></script>
+<script src="js/data.js?v=night1-20270102-c14"></script>
+<script src="js/data-c2.js?v=night1-20270102-c14"></script>
+<script src="js/data-f3.js?v=night1-20270102-c14"></script>
+<script src="js/data-g0.js?v=night1-20270102-c14"></script>
+<script src="js/data-g3.js?v=night1-20270102-c14"></script>
+<script src="js/data-g4.js?v=night1-20270102-c14"></script>
+<script src="js/data-g5.js?v=night1-20270102-c14"></script>
+<script src="js/data-g6.js?v=night1-20270102-c14"></script>
+<script src="js/data-g7.js?v=night1-20270102-c14"></script>
+<script src="js/data-g8.js?v=night1-20270102-c14"></script>
+<script src="js/data-g9.js?v=night1-20270102-c14"></script>
+<script src="js/data-g10.js?v=night1-20270102-c14"></script>
+<script src="js/data-fin.js?v=night1-20270102-c14"></script>
+<script src="js/art-scenes.js?v=night1-20270102-c14"></script>
+<script src="js/art-rooms.js?v=night1-20270102-c14"></script>
+<script src="js/art-final.js?v=night1-20270102-c14"></script>
+<script src="js/art-p0.js?v=night1-20270102-c14"></script>
+<script src="js/art-ch2.js?v=night1-20270102-c14"></script>
+<script src="js/art-f3.js?v=night1-20270102-c14"></script>
+<script src="js/art-gen.js?v=night1-20270102-c14"></script>
+<script src="js/art-gboss.js?v=night1-20270102-c14"></script>
+<script src="js/art-boss.js?v=night1-20270102-c14"></script>
+<script src="js/art-faces.js?v=night1-20270102-c14"></script>
+<script src="js/art-gfaces.js?v=night1-20270102-c14"></script>
+<script src="js/audio.js?v=night1-20270102-c14"></script>
+<script src="js/ui.js?v=night1-20270102-c14"></script>
+<script src="js/ch-p0.js?v=night1-20270102-c14"></script>
+<script src="js/ch-c2.js?v=night1-20270102-c14"></script>
+<script src="js/ch-c2-boss.js?v=night1-20270102-c14"></script>
+<script src="js/ch-f3.js?v=night1-20270102-c14"></script>
+<script src="js/ch-f3-boss.js?v=night1-20270102-c14"></script>
+<script src="js/ch-fin.js?v=night1-20270102-c14"></script>
+<script src="js/eng-boss.js?v=night1-20270102-c14"></script>
+<script src="js/eng-ch.js?v=night1-20270102-c14"></script>
+<script src="js/saves.js?v=night1-20270102-c14"></script>
+<script src="js/main.js?v=night1-20270102-c14"></script>
 </body>
 </html>

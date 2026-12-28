@@ -498,6 +498,7 @@
           '<div class="title-actions">' +
             '<button class="btn primary" id="btnNew" type="button">' + U.icon('flame') + ' 第一次敲三足屋的门 <small>从序章开始 · 约 4–5 小时</small></button>' +
             (hasSave ? '<button class="btn ghost" id="btnContinue" type="button">' + U.icon('rewind') + ' 续夜 · 接着走 <small>' + contLabel + '</small></button>' : '') +
+            '<button class="btn ghost" id="btnSaves" type="button">' + U.icon('save') + ' 存档 / 读档 <small>3 个手动存档位 · 导入导出</small></button>' +
           '</div>' +
           '<div class="title-notes">' +
             '<span>中式民俗化学恐怖 · 十二夜完整版（' + doneCount + ' / 12 已通关）</span><span>氯硫氮 · 电化学 · 结构 · 反应原理 · 水溶液 · 有机 · 化工 · 高考模拟</span><span>手记会自动记下方程式</span>' +
@@ -539,6 +540,11 @@
       unlockAudio(); audio.sfx('ui');
       S.atTitle = false; save();
       enterStep(S.step === 'title' ? 'p0_intro' : S.step);
+    });
+    const bs = $('#btnSaves');
+    if (bs) bs.addEventListener('click', function () {
+      unlockAudio(); audio.sfx('ui');
+      if (H.saves) H.saves.open();
     });
     guideSync();
   }
@@ -1841,6 +1847,10 @@
   };
 
   function bindHud() {
+    $('#btnSavesHud').addEventListener('click', function () {
+      unlockAudio(); audio.sfx('ui');
+      if (H.saves) H.saves.open();
+    });
     $('#btnFlash').addEventListener('click', function () {
       unlockAudio();
       S.settings.flash = !S.settings.flash; save(); U.syncHud(); audio.sfx('ui');
@@ -1917,7 +1927,11 @@
     addClue: addClue,
     startChapter: startChapter,
     toTitle: toTitle,
-    unlock: unlock
+    unlock: unlock,
+    stepLabel: stepLabel,
+    normalize: normalize,
+    replaceState: function (obj) { S = obj; save(); },
+    hasStep: function (s) { return !!(RENDER[s] || (H.scenes && H.scenes[s])); }
   };
 
   /* 调试 / 自动化测试接口 */

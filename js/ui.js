@@ -20,6 +20,7 @@
       '<div class="hud-left"><span class="hud-night">第一夜</span><span class="hud-title">生锈的守门人</span></div>' +
       '<div class="hud-right">' +
         '<button class="hud-btn" id="btnBook" type="button" aria-label="打开炼金手记">' + icon('note') + '<span>手记</span><span id="noteCount">0</span></button>' +
+        '<button class="hud-btn" id="btnSavesHud" type="button" aria-label="打开存档与读档面板" title="手动存档 / 读档 / 导入导出">' + icon('save') + '<span>存档</span></button>' +
         '<button class="hud-btn" id="btnFlash" type="button" aria-label="切换闪烁强度" title="弱闪模式：减少强闪与震动">' + icon('eye') + '<span>弱闪</span></button>' +
         '<div class="hud-vol">' +
           '<button class="hud-btn" id="btnMute" type="button" aria-label="静音" title="静音 / 恢复" aria-pressed="false">' + icon('sound') + '</button>' +
@@ -66,11 +67,13 @@
       const modalOpen = $('#modal').classList.contains('on');
       if (e.key === 'Escape') {
         if (modalOpen) { U.closeModal(); return; }
+        if ($('#savePanel').classList.contains('on')) { if (U.closeSaves) U.closeSaves(); return; }
         if ($('#book').classList.contains('on')) { U.closeBook(); return; }
         if ($('#inspect').classList.contains('on')) { U.closeInspect(); return; }
         return;
       }
       if (modalOpen) return;
+      if ($('#savePanel').classList.contains('on')) return;
       if ($('#book').classList.contains('on')) return;
       if (dlgState && (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar')) {
         /* 若焦点在按钮上，空格仍让按钮自己响应 */
@@ -289,19 +292,20 @@
   U.say = function (lines, done, opts) {
     opts = opts || {};
     if (!lines || !lines.length) { if (done) done(); return; }
-    let i = 0;
+    let i = Math.max(0, Math.min(Number(opts.startAt) || 0, lines.length - 1));
     const dlg = $('#dlg');
     const whoEl = $('.dlg-who', dlg), nameEl = $('.dg-name', dlg), subEl = $('.dg-sub', dlg);
     const textEl = $('.dlg-text', dlg), idxEl = $('.dlg-idx', dlg);
-    const st = { lines: lines, done: done, opts: opts, active: true };
+    const st = { lines: lines, done: done, opts: opts, active: true, get i() { return i; } };
     st.next = function () {
       i++;
       if (i >= lines.length) {
         st.active = false; dlgState = null; dlg.classList.remove('on');
         if (done) done();
-      } else show();
+      } else show(false);
     };
-    function show() {
+    st.jumpTo = function (k) { i = Math.max(0, Math.min(k, lines.length - 1)); show(true); };
+    function show(silent) {
       const l = lines[i];
       const who = l.who || '旁白';
       dlg.setAttribute('data-who', who);
@@ -312,6 +316,7 @@
       textEl.textContent = l.text;
       textEl.style.animation = 'none'; void textEl.offsetWidth; textEl.style.animation = '';
       idxEl.textContent = (i + 1) + ' / ' + lines.length;
+      if (silent) return;   /* 读档恢复对话：只还原那一句文本，不重放突脸 / 音效 / 奖励回调 */
       if (l.fx && FX[l.fx]) FX[l.fx]();
       if (l.mood && H.audio.hasMood && H.audio.hasMood(l.mood)) {
         H.audio.setMood(l.mood, l.tension !== undefined ? { tension: l.tension } : undefined);
@@ -325,7 +330,20 @@
     }
     dlgState = st;
     dlg.classList.add('on');
-    show();
+    show(!!opts.restore);
+  };
+
+  /* 手动存档：读取对话当前句；读档后静默跳回该句（不重放特效与奖励） */
+  U.dlgProgress = function () {
+    if (!dlgState || !dlgState.lines || !dlgState.lines.length) return null;
+    return { i: dlgState.i, n: dlgState.lines.length, first: String(dlgState.lines[0].text || '').slice(0, 40) };
+  };
+  U.dlgRestore = function (info) {
+    if (!dlgState || !info || typeof info !== 'object') return false;
+    if (Number(info.n) !== dlgState.lines.length || String(info.first) !== String(dlgState.lines[0].text || '').slice(0, 40)) return false;
+    if (!dlgState.jumpTo) return false;
+    dlgState.jumpTo(Number(info.i) || 0);
+    return true;
   };
 
   /* ───────── 炼金手记 ───────── */

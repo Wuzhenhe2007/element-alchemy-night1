@@ -347,7 +347,8 @@
     check: '<path d="M5 12l5 5 9-10"/>',
     hand: '<path d="M8 12V5a1.5 1.5 0 0 1 3 0v6M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V6a1.5 1.5 0 0 1 3 0v8c0 4-2 7-6 7-3 0-5-2-7-5l-2-3a1.5 1.5 0 0 1 2.6-1.4L8 15"/>',
     eye: '<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/>',
-    rewind: '<path d="M4 5v6h6M4.6 11a8 8 0 1 1 1.8 7"/>'
+    rewind: '<path d="M4 5v6h6M4.6 11a8 8 0 1 1 1.8 7"/>',
+    save: '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/><path d="M8 13h8"/>'
   };
   A.icon = function (name) {
     return `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.note}</svg>`;
