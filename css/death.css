@@ -6,6 +6,12 @@
 #btnNarr.on{color:#fff1cd; border-color:rgba(240,180,90,.62); background:rgba(240,180,90,.14);}
 #btnNarr:not(.on){opacity:.62;}
 #btnNarr:not(.on) .ico{opacity:.85;}
+#btnBgm.on{color:#ffe9c2; border-color:rgba(214,164,96,.62); background:rgba(214,164,96,.14);}
+#btnBgm:not(.on){opacity:.62;}
+.bgm-vol-lab{display:inline-flex; align-items:center; gap:5px;}
+.bgm-vol-lab input[type=range]{width:66px; accent-color:var(--amber);}
+.bgm-lab{display:inline-flex; align-items:center; gap:5px; white-space:nowrap; color:#d6c7aa;}
+.bgm-lab input[type=range]{width:58px; accent-color:var(--amber);}
 #btnExitReplay{display:none; border-color:rgba(240,180,90,.6); color:#ffe9c0; background:rgba(240,180,90,.12);}
 #app.is-replaying #btnExitReplay{display:inline-flex;}
 
@@ -129,11 +135,12 @@
   .dt-actions .btn{flex:1 1 100%;}
   /* HUD 窄屏：给旁白按钮腾位置（≥40px），音量条收窄不挤出屏幕 */
   #hud{padding-left:5px; padding-right:5px;}
-  .hud-right{gap:3px;}
-  .hud-btn{min-width:36px; padding:0 4px;}
-  #btnNarr{min-width:40px; height:40px;}
-  .hud-vol{padding:0 4px; gap:2px;}
-  .hud-vol input[type=range]{width:44px;}
+  .hud-right{gap:2px;}
+  .hud-btn{min-width:34px; padding:0 3px;}
+  #btnNarr, #btnBgm{min-width:40px; height:40px;}
+  .hud-vol{padding:0 2px; gap:1px;}
+  .hud-vol input[type=range]{width:34px;}
+  #btnRestart{margin-left:3px;}
   .hud-night{font-size:10.5px; padding:2px 4px 1px;}
   #btnExitReplay{min-width:40px;}
 }
@@ -145,3 +152,7 @@
 /* 死亡结算层上打开章节列表：必须压在 #death(z130) 之上 */
 #chapScrim.over-death{z-index:141;}
 #chapPanel.over-death{z-index:142;}
+/* 重玩态手机 HUD：腾出「退出重玩」位置，避免挤出屏幕 */
+@media (max-width: 620px){
+  #app.is-replaying #btnRestart{display:none;}
+}

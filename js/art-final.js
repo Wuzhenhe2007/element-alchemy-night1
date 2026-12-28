@@ -350,6 +350,8 @@
     rewind: '<path d="M4 5v6h6M4.6 11a8 8 0 1 1 1.8 7"/>',
     voice: '<path d="M4 9v6h3l4.2 3.6V5.4L7 9z"/><path d="M14.6 9.2a4 4 0 0 1 0 5.6M17.4 6.6a7.6 7.6 0 0 1 0 10.8"/>',
     voiceOff: '<path d="M4 9v6h3l4.2 3.6V5.4L7 9z"/><path d="M15 9.5l5 5M20 9.5l-5 5"/>',
+    music: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+    musicOff: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/><path d="M3 3l18 18"/>',
     chapters: '<path d="M4 5h9M4 10h9M4 15h6"/><path d="M15.5 12.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM17 13l2.5-2.2M15 20h5"/>',
     save: '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/><path d="M8 13h8"/>'
   };

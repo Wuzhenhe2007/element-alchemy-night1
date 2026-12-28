@@ -23,6 +23,7 @@
         '<button class="hud-btn" id="btnSavesHud" type="button" aria-label="打开存档与读档面板" title="手动存档 / 读档 / 导入导出">' + icon('save') + '<span>存档</span></button>' +
         '<button class="hud-btn" id="btnFlash" type="button" aria-label="切换闪烁强度" title="弱闪模式：减少强闪与震动">' + icon('eye') + '<span>弱闪</span></button>' +
         '<button class="hud-btn on" id="btnNarr" type="button" aria-label="恐怖旁白开关" aria-pressed="true" title="恐怖旁白 开 / 关（只念旁白句，不念按钮与选项）">' + icon('voice') + '<span>旁白</span></button>' +
+        '<button class="hud-btn on" id="btnBgm" type="button" aria-label="恐怖配乐开关" aria-pressed="true" title="恐怖配乐 开 / 关（独立于旁白与音效）">' + icon('music') + '<span>配乐</span></button>' +
         '<div class="hud-vol">' +
           '<button class="hud-btn" id="btnMute" type="button" aria-label="静音" title="静音 / 恢复" aria-pressed="false">' + icon('sound') + '</button>' +
           '<input id="volRange" type="range" min="0" max="100" step="1" value="70" aria-label="音量">' +
@@ -105,6 +106,16 @@
       bn.setAttribute('aria-pressed', narrOn ? 'true' : 'false');
       bn.innerHTML = icon(narrOn ? 'voice' : 'voiceOff') + '<span>旁白</span>';
     }
+    const bgBtn = $('#btnBgm');
+    if (bgBtn) {
+      const bgmOn = S.settings.bgm !== false;
+      bgBtn.classList.toggle('on', bgmOn);
+      bgBtn.setAttribute('aria-pressed', bgmOn ? 'true' : 'false');
+      bgBtn.innerHTML = icon(bgmOn ? 'music' : 'musicOff') + '<span>配乐</span>';
+    }
+    const br = $('#bgmRange'), brb = $('#bgmRangeBook');
+    if (br) br.value = Math.round((S.settings.bgmVol !== undefined ? S.settings.bgmVol : .62) * 100);
+    if (brb) brb.value = Math.round((S.settings.bgmVol !== undefined ? S.settings.bgmVol : .62) * 100);
     app.classList.toggle('is-replaying', !!(S.replay && S.replay.back));
   };
 

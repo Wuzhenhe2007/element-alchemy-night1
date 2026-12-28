@@ -162,6 +162,8 @@
     }
   };
   N.isUnlocked = function () { return unlocked; };
+  /* 供 BGM 层 duck：只要当前有旁白音频（含缓冲中）即为 true */
+  N.speaking = function () { return !!cur; };
   N.setEnabled = function (b) {
     enabled = !!b;
     if (!enabled) N.stop();

@@ -24,7 +24,7 @@
       ruleMatched: [],
       ruleRev: false,
       stats: { wrong: 0, hints: 0, t0: Date.now(), hitsOk: 0, wrongBoss: 0, deaths: 0, chDeaths: {} },
-      settings: { muted: false, vol: 0.7, flash: true, narr: true },
+      settings: { muted: false, vol: 0.7, flash: true, narr: true, bgm: true, bgmVol: 0.62 },
       guide: { off: false, seen: {} },
       deathPending: null,    /* 死亡后等待重来：{ch, kind, cause, lesson, at} */
       chBase: null,          /* 进入本章时的基线快照（重来本章 / 死亡重置用） */
@@ -51,6 +51,9 @@
     s.stats.t0 = Number(s.stats.t0) || Date.now();
     s.settings.vol = Math.max(0, Math.min(1, Number(s.settings.vol)));
     if (isNaN(s.settings.vol)) s.settings.vol = 0.7;
+    s.settings.bgm = s.settings.bgm !== false;
+    const bv = Number(s.settings.bgmVol);
+    s.settings.bgmVol = isNaN(bv) ? 0.62 : Math.max(0, Math.min(1, bv));
     /* ── 章节字段与旧档迁移（v1935 单章档 / c3 三段档 / f3 草稿档 → 十二夜完整版） ── */
     const KNOWN = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
     const oldStep = String(o.step || '');
@@ -100,6 +103,10 @@
     if (!s.settings || typeof s.settings !== 'object') s.settings = {};
     if (s.settings.narr === undefined) s.settings.narr = true;
     s.settings.narr = s.settings.narr !== false;
+    if (s.settings.bgm === undefined) s.settings.bgm = true;
+    s.settings.bgm = s.settings.bgm !== false;
+    const _bv = Number(s.settings.bgmVol);
+    s.settings.bgmVol = isNaN(_bv) ? 0.62 : Math.max(0, Math.min(1, _bv));
     if (!s.stats.chDeaths || typeof s.stats.chDeaths !== 'object') s.stats.chDeaths = {};
     s.stats.deaths = Number(s.stats.deaths) || 0;
     if (o.chBase && typeof o.chBase === 'object' && typeof o.chBase.ch === 'number' && o.chBase.ch >= 0 && o.chBase.ch <= 11) {
@@ -134,6 +141,7 @@
     if (!S) return;
     /* 已通关 → 永久可重玩名单（独立键 element-alchemy-permanent-clears，只增不减） */
     if (H.chaps && H.chaps.sync) { try { H.chaps.sync(S); } catch (e) {} }
+    if (H.music && H.music.applySettings) { try { H.music.applySettings(S.settings); } catch (e) {} }
     try { localStorage.setItem(SAVEKEY, JSON.stringify(S)); } catch (e) { /* 隐私模式下忽略 */ }
   }
 
@@ -165,6 +173,14 @@
     /* 恐怖旁白：首次手势后解锁；开关跟随偏好设置 */
     if (H.narr) {
       try { H.narr.setEnabled(S.settings.narr !== false); H.narr.unlock(); } catch (e) {}
+    }
+    /* 原创恐怖配乐层：首次手势后启动，设置同步 */
+    if (H.music) {
+      try {
+        H.music.unlock();
+        H.music.setMaster(S.settings.muted, S.settings.vol);
+        H.music.applySettings(S.settings);
+      } catch (e) {}
     }
   }
 
@@ -487,6 +503,12 @@
     S.atTitle = false;
     S.deathPending = { ch: chi, at: Date.now(), kind: opt.kind || '', cause: String(opt.cause || '').slice(0, 240), lesson: String(opt.lesson || '').slice(0, 360) };
     save();
+    /* 死亡瞬间撤掉 Boss/峰值紧张层，回到本章开头音乐；死亡突脸时短暂压低配乐 */
+    if (audio.setMood) {
+      const dm = chi === 0 ? 'p0room' : chi === 1 ? 'gate' : chi === 2 ? 'village' : chi === 11 ? 'f3cellar' : 'x' + chi + 'hall';
+      if (audio.hasMood(dm)) audio.setMood(dm, { tension: 0 });
+    }
+    if (H.music && H.music.hit) H.music.hit(900);
     if (H.death) H.death.show({ ch: chi, kind: opt.kind || '', cause: opt.cause || '', lesson: opt.lesson || '', deaths: deaths, title: opt.title });
   }
   /* 各错答分支统一入口：实验/谜题、Boss、回魂题/模拟题 */
@@ -638,6 +660,16 @@
     save();
     try { window.scrollTo(0, 0); } catch (e) {}
     fn();
+    /* 章节卡 / 死亡重来 / 读档落点：确保配乐与当前章一致，不残留上一场景 Boss 层 */
+    if (audio.setMood) {
+      let cardMood = '';
+      if (step === 'p0_intro') cardMood = 'p0room';
+      else if (step === 'ch1_card') cardMood = 'gate';
+      else if (step === 'c2_card') cardMood = 'village';
+      else if (step === 'f3_card') cardMood = 'f3cellar';
+      else if (/^x(\d+)_card$/.test(step)) cardMood = 'x' + step.match(/^x(\d+)_card$/)[1] + 'hall';
+      if (cardMood && audio.hasMood(cardMood)) audio.setMood(cardMood, { tension: 0 });
+    }
     if (keepDeath && S.deathPending && H.death) {
       const dp = S.deathPending;
       H.death.show({ ch: dp.ch, kind: dp.kind, cause: dp.cause, lesson: dp.lesson, deaths: (S.stats.chDeaths && S.stats.chDeaths[dp.ch]) || 1 });
@@ -703,6 +735,8 @@
             '<span>中式民俗化学恐怖 · 十二夜完整版（' + doneCount + ' / 12 已通关）</span><span>氯硫氮 · 电化学 · 结构 · 反应原理 · 水溶液 · 有机 · 化工 · 高考模拟</span><span>手记会自动记下方程式</span>' +
             '<label><input type="checkbox" id="optFlash"' + (S.settings.flash ? ' checked' : '') + '> 闪烁与惊吓提示</label>' +
             '<label><input type="checkbox" id="optNarr"' + (S.settings.narr !== false ? ' checked' : '') + '> 恐怖旁白</label>' +
+            '<label><input type="checkbox" id="optBgm"' + (S.settings.bgm !== false ? ' checked' : '') + '> 恐怖配乐</label>' +
+            '<label class="bgm-vol-lab">配乐音量 <input type="range" id="bgmRange" min="0" max="100" step="1" value="' + Math.round((S.settings.bgmVol !== undefined ? S.settings.bgmVol : .62) * 100) + '" aria-label="恐怖配乐音量"></label>' +
           '</div>' +
         '</div>' +
         '<div class="title-vline">雨夜三更，铜锁生绿。<b>谁让你点灯的？</b></div>' +
@@ -720,6 +754,20 @@
       S.settings.narr = !!optN.checked; save(); U.syncHud();
       if (H.narr) { H.narr.setEnabled(S.settings.narr); if (S.settings.narr) playTitleNarr(tnI); }
       audio.sfx('ui');
+    });
+    const optB = $('#optBgm');
+    if (optB) optB.addEventListener('change', function () {
+      unlockAudio();
+      S.settings.bgm = !!optB.checked; save(); U.syncHud();
+      if (H.music) H.music.setEnabled(S.settings.bgm);
+      audio.sfx('ui');
+    });
+    const bgmR = $('#bgmRange');
+    if (bgmR) bgmR.addEventListener('input', function () {
+      unlockAudio();
+      S.settings.bgmVol = Math.max(0, Math.min(1, Number(bgmR.value) / 100));
+      if (H.music) H.music.setVolume(S.settings.bgmVol);
+      save(); U.syncHud();
     });
     /* 标题旁白：字幕常显，首次手势后自动念当前句；点一下换下一句 */
     const TN = (D.narr && D.narr.title) || [];
@@ -2042,6 +2090,23 @@
       unlockAudio(); audio.sfx('page');
       if (H.chaps) H.chaps.open();
     });
+    /* 配乐开关：独立于旁白与总音效；关掉只停 BGM，音效和旁白照常 */
+    $('#btnBgm').addEventListener('click', function () {
+      unlockAudio();
+      S.settings.bgm = S.settings.bgm === false;
+      if (H.music) H.music.setEnabled(S.settings.bgm);
+      save(); U.syncHud();
+      const optB = $('#optBgm'); if (optB) optB.checked = !!S.settings.bgm;
+      audio.sfx('ui');
+      U.toast(S.settings.bgm ? '恐怖配乐已开：随章节与剧情自动换段，旁白时自动让位。' : '恐怖配乐已关：只停背景音乐，旁白与音效照常。', 2200);
+    });
+    const bgmBook = $('#bgmRangeBook');
+    if (bgmBook) bgmBook.addEventListener('input', function () {
+      unlockAudio();
+      S.settings.bgmVol = Math.max(0, Math.min(1, Number(bgmBook.value) / 100));
+      if (H.music) H.music.setVolume(S.settings.bgmVol);
+      save(); U.syncHud();
+    });
     $('#btnExitReplay').addEventListener('click', function () { unlockAudio(); exitReplay(); });
     $('#btnFlash').addEventListener('click', function () {
       unlockAudio();
@@ -2107,6 +2172,7 @@
       enterStep(S.step, !!S.deathPending);
     }
     if (H.narr && S) H.narr.setEnabled(S.settings.narr !== false);
+    if (H.music && S) { H.music.applySettings(S.settings); H.music.setMaster(S.settings.muted, S.settings.vol); }
     U.syncHud();
   }
 

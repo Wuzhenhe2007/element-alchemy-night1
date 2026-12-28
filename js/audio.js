@@ -4,7 +4,7 @@
   const A = H.audio = {};
   let ctx = null, master = null, comp = null, duck = null;
   let layers = null, unlocked = false, muted = false, vol = 0.8;
-  let mood = 'title', tension = 0, bossPhase = 0;
+  let mood = 'title', tension = 0, bossPhase = 0, bedScale = 1;
   let boxStep = 0, nextBox = 0, nextHeart = 0, nextCrackle = 0;
   let schedTimer = null, capTimer = null, noiseBuf = null;
   let lastMood = null;
@@ -172,15 +172,15 @@
     const drone = Math.min(1, base.drone + (bossish ? 0.12 + bossPhase * .07 : tens * .055));
     const choir = Math.min(1, base.choir + Math.max(0, tens - 1) * .1);
     const heart = (base.heart === 1 || tens >= 3) ? .9 : 0;
-    const box = base.box * (mood === 'hook' ? 1 : 1);
+    const box = base.box * bedScale;
     const tc = immediate ? .05 : .45;
     ramp(layers.rainGain, base.rain, tc);
     ramp(layers.fireGain, base.fire, tc);
     ramp(layers.box.gain, box, tc);
-    ramp(layers.drone.bus, drone, tc);
-    ramp(layers.choir.bus, choir, tc);
-    ramp(layers.heart.gain, heart, tc);
-    layers.targets = { rain: base.rain, fire: base.fire, box: box, drone: drone, choir: choir, heart: heart };
+    ramp(layers.drone.bus, drone * bedScale, tc);
+    ramp(layers.choir.bus, choir * bedScale, tc);
+    ramp(layers.heart.gain, heart * bedScale, tc);
+    layers.targets = { rain: base.rain, fire: base.fire, box: box, drone: drone * bedScale, choir: choir * bedScale, heart: heart * bedScale };
     lastMood = mood;
   }
   function midiToFreq(n) { return MIDI(n); }
@@ -334,6 +334,7 @@
     muted = !!m;
     if (master && ctx) { const t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(muted ? 0.0001 : Math.max(0.0001, vol * .9), t, .05); }
     if (H.narr && H.narr.applySettings) { try { H.narr.applySettings(); } catch (e) { /* 旁白不影响主音频 */ } }
+    if (H.music && H.music.setMaster) { try { H.music.setMaster(muted, vol); } catch (e) {} }
     return muted;
   };
   A.isMuted = function () { return muted; };
@@ -341,10 +342,18 @@
     vol = Math.max(0, Math.min(1, Number(v) || 0));
     if (master && ctx && !muted) { const t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(vol * .9, t, .05); }
     if (H.narr && H.narr.applySettings) { try { H.narr.applySettings(); } catch (e) { /* 旁白不影响主音频 */ } }
+    if (H.music && H.music.setMaster) { try { H.music.setMaster(muted, vol); } catch (e) {} }
     return vol;
   };
   A.getVolume = function () { return vol; };
   A.hasMood = function (m) { return !!MOODS[m]; };
+  A.ctxState = function () { return ctx ? ctx.state : ''; };
+  /* 独立 BGM 层启用时，把程序化乐句层压低避免叠奏浑浊；保留雨/火/全部音效 */
+  A.setBedScale = function (k) {
+    bedScale = Math.max(0, Math.min(1, Number(k)));
+    applyMood(false);
+    return bedScale;
+  };
   A.setMood = function (m, opts) {
     opts = opts || {};
     if (!MOODS[m]) m = 'title';
@@ -352,6 +361,7 @@
     if (opts.tension !== undefined) tension = Number(opts.tension) || 0;
     if (opts.phase !== undefined) bossPhase = Number(opts.phase) || 0;
     applyMood(false);
+    if (H.music && H.music.setMood) { try { H.music.setMood(m, opts); } catch (e) {} }
   };
   A.setTension = function (n) { tension = Number(n) || 0; applyMood(false); };
   A.setPhase = function (n) { bossPhase = Number(n) || 0; applyMood(false); };
@@ -362,6 +372,7 @@
     clearTimeout(capTimer); capTimer = setTimeout(function () { el.classList.remove('on'); }, 4200);
   };
   A.silence = function (ms) {
+    if (H.music && H.music.hit) { try { H.music.hit(ms); } catch (e) {} }
     if (!ctx || !duck) return;
     const t = ctx.currentTime, sec = Math.max(.05, (ms || 600) / 1000);
     duck.gain.cancelScheduledValues(t);
