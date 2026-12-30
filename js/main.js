@@ -736,6 +736,7 @@
     U.setScene('title',
       '<div class="scene scene-title">' +
         '<div class="scene-art"><div class="title-art">' + A.gate({ title: true, eye: 'closed' }) + '</div></div>' +
+        (typeof A.inkHero === 'function' ? '<div class="ink-title-hero">' + A.inkHero() + '</div>' : '') +
         '<div class="title-shade"></div>' +
         '<div class="title-content">' +
           '<div class="title-top">熄炉巷守夜手记 <span>序章 → 终章 · 十二夜连玩</span></div>' +

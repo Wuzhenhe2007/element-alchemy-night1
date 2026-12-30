@@ -128,8 +128,13 @@
 
   /* ══════════════════ 三足屋 · 炉边（安全锚） ══════════════════ */
   function suiSprite(p, x, y, s, happy) {
+    /* c20：优先使用墨线分层蓝焰小燧（art-ink-people.js），旧版火滴仅作兜底 */
+    if (typeof A.inkSui === 'function') {
+      const inkS = A.inkSui(happy ? 'warm' : 'wry').replace('class="ink-art ink-sui-svg"', '').replace('<svg ', '<svg x="-130" y="-166" width="260" height="300" preserveAspectRatio="xMidYMid meet" ');
+      return '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')"><g class="sui-sprite">' + inkS + '</g></g>';
+    }
     /* 小燧：原创火灵小精灵 */
-    return `<g transform="translate(${x} ${y}) scale(${s})" class="sui-sprite">
+    return `<g transform="translate(${x} ${y}) scale(${s})"><g class="sui-sprite">
       <circle cx="0" cy="10" r="120" fill="url(#${p}warm)" opacity=".8"/>
       <path d="M0 -112 C26 -64 68 -46 72 6 C76 56 44 92 0 92 C-44 92 -76 56 -72 6 C-68 -30 -40 -42 -22 -70 C-18 -50 -8 -50 0 -112Z" fill="url(#${p}sui)"/>
       <path d="M0 -70 C12 -36 38 -26 40 8 C42 38 22 58 0 58 C-22 58 -42 38 -40 8 C-38 -12 -18 -22 -10 -42 C-6 -30 0 -34 0 -70Z" fill="#ffe08a" opacity=".85"/>
@@ -140,7 +145,7 @@
       <circle cx="-18" cy="5" r="4" fill="#fff"/><circle cx="26" cy="5" r="4" fill="#fff"/>
       ${happy ? `<path d="M-18 36 Q0 56 18 36 Q0 44 -18 36Z" fill="#7a2412" stroke="#3a1408" stroke-width="3"/><circle cx="-44" cy="28" r="9" fill="#ff8a5a" opacity=".55"/><circle cx="44" cy="28" r="9" fill="#ff8a5a" opacity=".55"/>` : `<path d="M-14 40 Q0 50 14 40" fill="none" stroke="#3a1408" stroke-width="4.5" stroke-linecap="round"/><circle cx="-46" cy="30" r="8" fill="#ff8a5a" opacity=".45"/><circle cx="46" cy="30" r="8" fill="#ff8a5a" opacity=".45"/>`}
       <circle cx="-58" cy="-36" r="5" fill="#ffd27a" opacity=".8"/><circle cx="66" cy="-28" r="4" fill="#ffd27a" opacity=".8"/><circle cx="-74" cy="4" r="3.4" fill="#ffb347" opacity=".8"/><circle cx="82" cy="-2" r="3" fill="#ffb347" opacity=".8"/>
-    </g>`;
+    </g></g>`;
   }
   A.safeRoom = function (variant) {
     const p = P(), r = rng(701), v2 = variant === 2;

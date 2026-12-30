@@ -336,14 +336,20 @@
       s += '<path d="M800 314 C786 284 792 248 800 218 C808 248 814 284 800 314Z" fill="#ffffff" opacity=".92"/>';
       s += '<path d="M742 300 C716 262 722 214 742 186 C748 222 764 262 742 300Z" fill="#4a9ae8" opacity=".55"/>';
       s += '<path d="M858 300 C884 262 878 214 858 186 C852 222 836 262 858 300Z" fill="#4a9ae8" opacity=".55"/>';
-      /* 小燧人形：由蓝焰凝成 */
+      /* 小燧人形：由蓝焰凝成（c20 墨线分层蓝焰＋金心） */
+      if (typeof A.inkSui === 'function') {
+        const inkS0 = A.inkSui('wry').replace('class="ink-art ink-sui-svg"', '').replace('<svg ', '<svg x="-86" y="-158" width="172" height="198" preserveAspectRatio="xMidYMid meet" ');
+        s += '<g transform="translate(800 238)" class="p0-sui-ink">' + inkS0 + '</g>';
+      } else {
       s += '<g transform="translate(800 150)">';
       s += '<circle cx="0" cy="-34" r="30" fill="#bfeaff" opacity=".22" filter="url(#' + p + 'b14)"/>';
       s += '<path d="M0 -58 C-14 -44 -20 -26 -14 -8 C-20 10 -16 34 0 46 C16 34 20 10 14 -8 C20 -26 14 -44 0 -58Z" fill="#9fd6ff" opacity=".85"/>';
       s += '<path d="M0 -46 C-9 -36 -12 -22 -8 -8 C-12 6 -9 24 0 34 C9 24 12 6 8 -8 C12 -22 9 -36 0 -46Z" fill="#ffffff" opacity=".8"/>';
       s += '<circle cx="-29" cy="6" r="10" fill="#7cc4ff" opacity=".7"/><circle cx="29" cy="6" r="10" fill="#7cc4ff" opacity=".7"/>';
       s += '<circle cx="-9" cy="-30" r="3.4" fill="#0c2a44"/><circle cx="9" cy="-30" r="3.4" fill="#0c2a44"/><circle cx="-8" cy="-31" r="1.3" fill="#fff"/><circle cx="10" cy="-31" r="1.3" fill="#fff"/>';
-      s += '</g></g>';
+      s += '</g>';
+      }
+      s += '</g>';
     }
     if (fail) {
       s += '<ellipse cx="' + bx + '" cy="' + (by + bh - 30) + '" rx="150" ry="40" fill="#7a2a1c" opacity=".35" filter="url(#' + p + 'b14)"/>';

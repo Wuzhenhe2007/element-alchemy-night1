@@ -103,6 +103,24 @@
   }
   /* 兼容版：仅返回 svg 字符串（缺 defs 时由外部预置 $p robe/lit） */
   function paperAt(p, x, y, s, face, opts) { return paperFigure(x, y, s, face, opts).svg; }
+  /* c20：标题页用的墨线纸替身（旧纸+朱砂，笔触脸），替代原来卡通圆脸纸人 */
+  function inkEffigy(x, y, s, tilt) {
+    return '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ') rotate(' + (tilt || 0) + ')">' +
+      '<ellipse cx="0" cy="244" rx="58" ry="12" fill="#040302" opacity=".65"/>' +
+      '<path d="M-42 232 L-30 34 L30 34 L42 232 Z" fill="#cfc2a4" stroke="#12100c" stroke-width="6" stroke-linejoin="round"/>' +
+      '<path d="M-30 34 L0 82 L30 34" fill="none" stroke="#12100c" stroke-width="5" stroke-linejoin="round"/>' +
+      '<path d="M-24 64 L-34 226 M24 64 L34 226" stroke="#8f7a56" stroke-width="3" opacity=".7"/>' +
+      '<path d="M-39 118 H39 M-40 170 H40" stroke="#a3231c" stroke-width="4" opacity=".6"/>' +
+      '<path d="M-15 202 h30 v20 h-30z" fill="#96241f" stroke="#12100c" stroke-width="4"/>' +
+      '<g transform="translate(0 -16)">' +
+      '<path d="M-46 -34 C-46 -88 46 -88 46 -34 C46 -4 24 24 0 28 C-24 24 -46 -4 -46 -34 Z" fill="#e3d7bd" stroke="#12100c" stroke-width="6"/>' +
+      '<path d="M-32 -36 L-10 -27 M32 -36 L10 -27" stroke="#12100c" stroke-width="6.4" stroke-linecap="round"/>' +
+      '<circle cx="-21" cy="-27" r="4.4" fill="#12100c"/><circle cx="21" cy="-27" r="4.4" fill="#12100c"/>' +
+      '<circle cx="0" cy="-8" r="7" fill="#96241f"/>' +
+      '<path d="M-13 9 q13 4 26 0" stroke="#12100c" stroke-width="4.6" fill="none" stroke-linecap="round"/>' +
+      '<path d="M-34 2 l8 8 M34 2 l-8 8" stroke="#7c6a4c" stroke-width="2.6" opacity=".7"/>' +
+      '</g></g>';
+  }
 
   /* 长明灯 */
   function lanternAt(p, x, y, s, bend, flick, lit) {
@@ -324,10 +342,14 @@
     s += `<circle cx="46" cy="-16" r="15" fill="none" stroke="#8f2a20" stroke-width="3.5" opacity=".75"/><text x="46" y="-10" text-anchor="middle" font-family="KaiTi,STKaiti,serif" font-size="16" fill="#8f2a20">禁</text>`;
     s += `</g>`;
 
-    /* ── 纸扎人（右侧棚下） ── */
-    s += paperAt(p, 1366, 600, 1.02, 0, { tilt: -2 });
-    s += paperAt(p, 1460, 608, 1.0, 0, { tilt: 2 });
-    s += paperAt(p, 1534, 610, 1.04, 1, { tilt: 9 });
+    /* ── 纸扎人（右侧棚下）：c20 标题页改用墨线纸替身，避免旧卡通脸与主视觉打架 ── */
+    if (title) {
+      /* c20：标题页右侧留给墨线主视觉（林昭+小燧），不再摆旧纸人，避免遮挡竖排题字与落款 */
+    } else {
+      s += paperAt(p, 1366, 600, 1.02, 0, { tilt: -2 });
+      s += paperAt(p, 1460, 608, 1.0, 0, { tilt: 2 });
+      s += paperAt(p, 1534, 610, 1.04, 1, { tilt: 9 });
+    }
     /* 纸人脚下的白烛与纸钱 */
     s += `<g opacity=".7"><ellipse cx="1306" cy="838" rx="8" ry="22" fill="#d7cbb0"/><path d="M1306 810 Q1310 798 1306 790 Q1302 800 1306 810Z" fill="#ffcf7a"/><circle cx="1306" cy="802" r="26" fill="url(#${p}lampGlow)" opacity=".7"/></g>`;
     s += `<g fill="#cdbf9e" opacity=".35"><ellipse cx="1420" cy="882" rx="18" ry="7"/><ellipse cx="1508" cy="900" rx="16" ry="6" transform="rotate(20 1508 900)"/><ellipse cx="1568" cy="868" rx="14" ry="5"/></g>`;

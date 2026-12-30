@@ -313,6 +313,33 @@
     quiet: function () {}
   };
 
+  /* 对白头像：林昭 / 小燧 的墨线立绘（art-ink-people.js），其余说话人不显示 */
+  function setAva(who, l) {
+    const ava = $('#dlgAva'), dlgEl = $('#dlg');
+    if (!ava || !dlgEl) return;
+    const A = H.art || {};
+    let html = '', cls = '';
+    const expr = (l && (l.expr || l.face)) || '';
+    if (who === '小燧' && typeof A.inkSui === 'function') {
+      const mood = (expr === 'alarm' || expr === 'wry' || expr === 'warm' || expr === 'calm') ? expr :
+        (l && (l.mood === 'shock' || l.mood === 'alert')) ? 'alarm' : 'wry';
+      html = A.inkSui(mood); cls = 'ava-sui';
+    } else if (who === '林昭' && typeof A.inkLin === 'function') {
+      const ex = (expr === 'fear' || expr === 'resolute' || expr === 'calm') ? expr :
+        (l && l.mood === 'shock') ? 'fear' : (l && l.mood === 'alert') ? 'resolute' : 'calm';
+      html = A.inkLin(ex); cls = 'ava-lin';
+    }
+    if (html) {
+      ava.innerHTML = html;
+      ava.className = cls;
+      dlgEl.classList.add('ava-on');
+    } else {
+      ava.innerHTML = '';
+      ava.className = '';
+      dlgEl.classList.remove('ava-on');
+    }
+  }
+
   /* lines: [{who,sub,text,fx,mood,tension,cap}], opts: {onLine(line,i), onDone?} */
   U.say = function (lines, done, opts) {
     opts = opts || {};
@@ -345,6 +372,7 @@
       /* 速显：textContent 仍是整句（旁白音频 / 测试断言拿全文），只用 clip-path 做短促擦显，点击即收 */
       textEl.classList.add('typing');
       idxEl.textContent = (i + 1) + ' / ' + lines.length;
+      setAva(who, l);
       /* 恐怖旁白：当前句是“旁白”才播（切句先停旧句）；读到角色台词时静默停掉旁白 */
       if (H.narr) {
         if (who === '旁白') H.narr.speak(l.text, { src: 'dlg', i: i });
@@ -452,6 +480,17 @@
           html += '<div class="clue-item unknown"><span class="ci">' + icon('hint') + '</span><span>还没发现</span></div>';
         }
       });
+    } else if (U.bookTab === 'relic') {
+      const AR = H.art || {};
+      const items = AR.inkArtifacts || [];
+      $('#bookFootL').textContent = '守夜器物 · 十二件旧物，墨线记在纸上';
+      html += '<div class="artf-intro">守夜人的行头与巷子里的旧物。每件按「看相 → 辨锈 → 动手」记下形状与道理——形制是编的，化学是真的。</div>';
+      html += '<div class="artf-grid">';
+      items.forEach(function (it, idx) {
+        const pic = (typeof AR.inkArtifact === 'function') ? AR.inkArtifact(idx) : '';
+        html += '<article class="artf-card"><div class="artf-pic">' + pic + '</div><div class="artf-info"><span class="artf-no">NO.' + ('0' + (idx + 1)).slice(-2) + '</span><b>' + it.name + '</b><p class="artf-d">' + it.desc + '</p><p class="artf-c">' + it.chem + '</p></div></article>';
+      });
+      html += '</div>';
     } else if (H.quest && H.quest.bookTab) {
       const r = H.quest.bookTab(U.bookTab, S) || { html: '', foot: '' };
       html = r.html || '';
@@ -462,6 +501,8 @@
     if (tn) tn.textContent = S.notes.length;
     if (tr) tr.textContent = 4 + (S.ruleRev ? 1 : 0) + ((D.c2 && D.c2.rules && S.clues.indexOf('c2_rule') >= 0) ? D.c2.rules.length : 0) + ((D.f3 && D.f3.rules && S.clues.indexOf('c3_rule') >= 0) ? D.f3.rules.length : 0);
     if (tc) tc.textContent = S.clues.length;
+    const trl = $('#tabRelicN');
+    if (trl) trl.textContent = ((H.art && H.art.inkArtifacts) || []).length;
     if (H.quest && H.quest.tabCounts) {
       const c = H.quest.tabCounts(S);
       const tq = $('#tabQuestN'), tp = $('#tabPersonN'), trc = $('#tabReactN');
