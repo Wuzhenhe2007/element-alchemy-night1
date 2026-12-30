@@ -10,7 +10,8 @@
   --kai:"Kaiti SC","KaiTi","STKaiti","FangSong","STSong",serif;
   --song:"Songti SC","STSong","SimSun","Noto Serif SC",serif;
   --sans:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,sans-serif;
-  --hud-h:58px;
+  --hud-base:58px;
+  --hud-h:var(--hud-base);
 }
 *{box-sizing:border-box}
 html,body{margin:0; padding:0; background:#020405; color:var(--paper); font-family:var(--sans); -webkit-font-smoothing:antialiased; overflow:hidden; height:100%;}
@@ -52,7 +53,7 @@ svg.art{display:block; width:100%; height:100%;}
 #app[data-scene="ending"][data-end="done"]{--rain-op:.35; --fog-op:.22}
 
 /* ───────── HUD ───────── */
-#hud{position:fixed; top:0; left:0; right:0; height:var(--hud-h); z-index:70; display:flex; align-items:center; justify-content:space-between; padding:0 22px; pointer-events:none; background:linear-gradient(to bottom, rgba(2,5,6,.72), rgba(2,5,6,0));}
+#hud{position:fixed; top:0; left:0; right:0; height:var(--hud-base); z-index:70; display:flex; align-items:center; justify-content:space-between; padding:0 22px; pointer-events:none; background:linear-gradient(to bottom, rgba(2,5,6,.72), rgba(2,5,6,0));}
 #hud > *{pointer-events:auto;}
 .hud-left{display:flex; align-items:center; gap:10px; font-family:var(--kai); letter-spacing:.08em; text-shadow:0 2px 8px #000;}
 .hud-night{font-size:13px; color:var(--amber); border:1px solid rgba(240,180,90,.45); padding:2px 8px 1px; border-radius:2px; background:rgba(10,8,6,.45);}

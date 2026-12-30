@@ -1,0 +1,120 @@
+/* 主线任务 HUD（c19）：顶部任务条、揭示条、手记任务日志（任务 / 人物 / 反应）、对白速显 */
+
+/* ───────── 顶部主线任务条：紧贴 HUD 下方，随 --hud-h 让出高度 ───────── */
+#qbar{position:fixed; z-index:73; left:0; right:0; top:var(--hud-base); height:32px; display:none; align-items:center; padding:0 clamp(14px, 3vw, 42px); background:linear-gradient(180deg, rgba(13,14,13,.97), rgba(7,9,9,.92)); border-top:1px solid rgba(240,190,110,.14); border-bottom:1px solid rgba(240,190,110,.3); box-shadow:0 8px 22px rgba(0,0,0,.5); pointer-events:auto; transition:box-shadow .3s, border-color .3s;}
+#app.q-on #qbar{display:flex;}
+#app.q-on{--hud-h:calc(var(--hud-base) + 32px);}
+#qbar::before{content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:linear-gradient(180deg, var(--amber2, #ffd58a), var(--amber, #f0b45a) 55%, rgba(240,180,90,.15));}
+#qbar.flash{border-bottom-color:rgba(255,213,138,.85); box-shadow:0 0 0 1px rgba(240,180,90,.35), 0 10px 26px rgba(0,0,0,.55);}
+#qbar.flash::before{background:var(--amber2, #ffd58a);}
+.q-main{flex:1; min-width:0; height:100%; display:flex; align-items:center; gap:8px; padding:0 2px; text-align:left; color:#efe4cc; cursor:pointer; overflow:hidden;}
+.q-main:hover .q-goal{color:#fff4dc;}
+.q-tag{flex:none; font-family:var(--kai, serif); font-size:11.5px; letter-spacing:.14em; line-height:1; color:#1a1209; background:linear-gradient(180deg, #f6cf8c, #e0a34c); padding:3px 6px 2px; border-radius:2px; box-shadow:0 1px 0 rgba(0,0,0,.4);}
+.q-tag.q-tag2{background:rgba(240,180,90,.12); color:var(--amber2, #ffd58a); border:1px solid rgba(240,180,90,.35); box-shadow:none; padding:2px 6px 1px;}
+.q-goal{flex:0 1 auto; min-width:0; max-width:38%; font-family:var(--kai, serif); font-size:14px; letter-spacing:.05em; color:#f4e7cd; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:600;}
+.q-sep{flex:none; color:rgba(240,180,90,.55); font-size:11px;}
+.q-step{flex:1 1 auto; min-width:0; font-size:13px; letter-spacing:.03em; color:#ffd58a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.q-prog{flex:none; font-family:var(--kai, serif); font-size:12.5px; letter-spacing:.06em; color:#9fe0d2; padding:1px 7px; border:1px solid rgba(121,201,196,.35); border-radius:2px; background:rgba(20,44,42,.5);}
+.q-next{flex:0 1 auto; min-width:0; max-width:30%; font-size:12px; letter-spacing:.02em; color:#b9b09c; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.q-open{flex:none; font-family:var(--kai, serif); font-size:11.5px; letter-spacing:.12em; color:#a8987a; padding-left:8px; border-left:1px solid rgba(240,190,110,.2);}
+.q-main:hover ~ .q-open{color:var(--amber2, #ffd58a);}
+
+@media (max-width: 1240px){
+  .q-next{display:none;}
+  .q-goal{max-width:44%;}
+}
+@media (max-width: 900px){
+  #app.q-on{--hud-h:calc(var(--hud-base) + 30px);}
+  #qbar{height:30px; padding:0 10px 0 11px;}
+  .q-main{gap:6px;}
+  .q-tag{font-size:10.5px; letter-spacing:.08em; padding:2px 5px 1px;}
+  .q-tag.q-tag2{display:none;}
+  .q-goal{font-size:12.5px; max-width:40%; flex:0 1 auto;}
+  .q-step{font-size:12px; flex:1 1 auto;}
+  .q-prog{font-size:11px; padding:1px 5px;}
+  .q-next{display:none;}
+  .q-open{display:none;}
+  .q-sep{display:none;}
+  .q-main::after{content:"▸"; flex:none; color:rgba(240,180,90,.55); font-size:11px;}
+}
+@media (orientation: landscape) and (max-height: 500px){
+  #app.q-on{--hud-h:calc(var(--hud-base) + 26px);}
+  #qbar{height:26px;}
+  .q-goal{font-size:12px;}
+  .q-step{font-size:11.5px;}
+}
+
+/* ───────── 任务揭示条（实验成了 / 短剧情揭示，不阻塞操作） ───────── */
+#qReveal{position:fixed; z-index:78; left:clamp(16px, 3vw, 42px); top:calc(var(--hud-h) + 12px); width:min(430px, 40vw); padding:10px 14px 11px; background:linear-gradient(158deg, rgba(22,25,22,.97), rgba(8,10,10,.97)); border:1px solid rgba(240,180,90,.42); border-left:3px solid var(--amber, #f0b45a); border-radius:2px; box-shadow:0 16px 44px rgba(0,0,0,.66), inset 0 0 0 1px rgba(255,235,180,.04); opacity:0; transform:translateY(-8px); transition:opacity .3s ease, transform .3s ease; pointer-events:none;}
+#qReveal.on{opacity:1; transform:none;}
+#qReveal .qr-tag{display:inline-block; margin-bottom:6px; padding:0; background:none; color:var(--amber, #f0b45a); font-family:var(--kai, serif); font-size:11px; letter-spacing:.2em; box-shadow:none;}
+#qReveal .qr-text{font-size:13.5px; line-height:1.7; color:#f0e6d0; letter-spacing:.03em;}
+#qReveal .qr-eq{margin-top:7px; padding-top:6px; border-top:1px dashed rgba(240,190,110,.22); font-size:12px; line-height:1.55; color:#9fe0d2; letter-spacing:.02em;}
+@media (max-width: 900px){
+  #qReveal{left:10px; right:10px; width:auto; top:calc(var(--hud-h) + 6px); padding:8px 11px 9px;}
+  #qReveal .qr-text{font-size:12.5px; line-height:1.6;}
+  #qReveal .qr-eq{font-size:11px;}
+}
+
+/* ───────── 对白速显：文本一次写全（断言/朗读都拿全文），只用 clip-path 做短促擦显；点击即整句推进 ───────── */
+@keyframes dlgWipe{from{clip-path:inset(0 100% 0 0);} to{clip-path:inset(0 0 0 0);}}
+#dlg .dlg-text.typing{animation:lineIn .16s ease both, dlgWipe .34s steps(22) both;}
+
+/* ───────── 夜规配对成功的人物反应（追加在 #ruleMsg 内） ───────── */
+#ruleMsg .rule-react{display:inline-block; margin-top:4px; font-family:var(--kai, serif); font-size:13.5px; letter-spacing:.05em; color:#ffe0ad;}
+
+/* ───────── 手记：任务 / 人物 / 反应 ───────── */
+#bookFootL{flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.book-tabs{flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none;}
+.book-tabs::-webkit-scrollbar{display:none;}
+.book-tab{white-space:nowrap;}
+.book-hint{margin:10px 2px 4px; font-size:11.5px; line-height:1.65; color:#9a9282; letter-spacing:.04em;}
+.book-hint b{color:var(--amber2, #ffd58a); font-weight:400;}
+
+.qb-card{margin:2px 0 8px; padding:14px 15px 13px; background:linear-gradient(160deg, rgba(38,30,19,.72), rgba(15,16,15,.86)); border:1px solid rgba(240,180,90,.36); border-left:3px solid var(--amber, #f0b45a); border-radius:2px; box-shadow:0 10px 28px rgba(0,0,0,.35);}
+.qb-kicker{font-family:var(--kai, serif); font-size:12.5px; letter-spacing:.16em; color:var(--amber, #f0b45a); margin-bottom:5px;}
+.qb-goal{font-family:var(--kai, serif); font-weight:700; font-size:21px; line-height:1.42; letter-spacing:.04em; color:#f8ecd4; margin:0 0 11px;}
+.qb-row{display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13.5px; line-height:1.6; color:#efe4cc; padding:6px 0; border-top:1px dashed rgba(240,190,110,.18);}
+.qb-row b{font-weight:500; color:#ffe0ad; letter-spacing:.03em;}
+.qb-lab{flex:none; font-family:var(--kai, serif); font-size:11.5px; letter-spacing:.14em; color:#a89a80; padding:1px 6px; border:1px solid rgba(240,190,110,.24); border-radius:2px; background:rgba(0,0,0,.22);}
+.qb-progrow b{font-family:var(--kai, serif); color:#9fe0d2; font-size:13px;}
+.qb-bar{flex:1 1 100%; height:4px; background:rgba(240,220,180,.12); border-radius:2px; overflow:hidden;}
+.qb-bar i{display:block; height:100%; background:linear-gradient(90deg, rgba(240,180,90,.75), #ffd58a); transition:width .35s ease;}
+.qb-checks{list-style:none; margin:8px 0 2px; padding:6px 0 0; border-top:1px dashed rgba(240,190,110,.18); display:flex; flex-direction:column; gap:5px;}
+.qb-checks li{display:flex; align-items:flex-start; gap:7px; font-size:13px; line-height:1.55; color:#bfb6a2;}
+.qb-checks li i{flex:none; width:16px; height:16px; margin-top:2px; display:inline-flex; align-items:center; justify-content:center; font-size:10.5px; font-style:normal; border-radius:50%; border:1px solid rgba(240,190,110,.32); color:#8d8576;}
+.qb-checks li.done{color:#e7dcc4;}
+.qb-checks li.done i{background:rgba(121,201,196,.16); border-color:rgba(121,201,196,.6); color:#9fe0d2;}
+.qb-next{margin-top:9px; padding-top:8px; border-top:1px dashed rgba(240,190,110,.18); font-size:13px; line-height:1.6; color:#cfe8e1; letter-spacing:.02em;}
+.qb-next .qb-lab{margin-right:7px;}
+.qb-finished{margin-top:9px; padding:6px 9px; font-size:12px; letter-spacing:.06em; color:#9fe0d2; background:rgba(20,44,42,.5); border:1px solid rgba(121,201,196,.35); border-radius:2px;}
+
+.qb-hist{display:flex; flex-direction:column; gap:7px;}
+.qb-hist-item{display:flex; align-items:flex-start; gap:10px; padding:8px 10px; background:rgba(255,244,220,.03); border:1px solid rgba(240,220,180,.12); border-left:2px solid rgba(240,180,90,.55); border-radius:2px;}
+.qb-seal{flex:none; width:24px; height:24px; display:inline-flex; align-items:center; justify-content:center; font-family:var(--kai, serif); font-size:12.5px; color:#ffe0ad; border:1px solid rgba(240,180,90,.5); border-radius:2px; background:rgba(120,68,28,.35);}
+.qb-hist-item b{display:block; font-family:var(--kai, serif); font-size:14.5px; font-weight:600; color:#f0e4cc; letter-spacing:.04em; line-height:1.45;}
+.qb-hist-item em{display:block; font-style:normal; font-size:12px; line-height:1.55; color:#9f9786; margin-top:2px;}
+
+.person-card{margin:0 0 9px; padding:10px 12px; background:rgba(255,244,220,.03); border:1px solid rgba(240,220,180,.12); border-left:2px solid rgba(240,180,90,.45); border-radius:2px;}
+.pc-head{display:flex; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:4px;}
+.pc-head b{font-family:var(--kai, serif); font-size:16px; font-weight:600; letter-spacing:.06em; color:#f6e9ce;}
+.pc-head em{font-style:normal; font-size:11.5px; letter-spacing:.06em; color:#b79a6e; padding:1px 6px; border:1px solid rgba(240,190,110,.28); border-radius:2px;}
+.person-card p{font-size:13px; line-height:1.7; color:#cfc5b0; letter-spacing:.02em;}
+
+.react-card{margin:0 0 9px; padding:10px 12px; background:rgba(255,244,220,.03); border:1px solid rgba(240,220,180,.12); border-left:2px solid rgba(121,201,196,.5); border-radius:2px;}
+.rc-head{display:flex; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:4px;}
+.rc-head b{font-family:var(--kai, serif); font-size:13.5px; font-weight:600; letter-spacing:.05em; color:#ffd58a;}
+.rc-head em{font-style:normal; font-size:11.5px; color:#9b9484; letter-spacing:.04em;}
+.react-card p{font-size:13px; line-height:1.7; color:#ded4bf; letter-spacing:.02em;}
+.react-card .note-eq{margin-top:6px;}
+
+@media (max-width: 900px){
+  .book-tabs{padding:0 8px;}
+  .book-tab{font-size:14px; padding:10px 2px 9px; gap:3px; letter-spacing:.04em;}
+  .book-tab span{font-size:10px; padding:0 4px;}
+  .qb-goal{font-size:18.5px;}
+  .qb-row{font-size:12.5px;}
+  .qb-checks li{font-size:12px;}
+  .qb-next{font-size:12px;}
+  .person-card p, .react-card p{font-size:12.5px;}
+}

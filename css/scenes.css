@@ -248,7 +248,7 @@
 /* ───────── 窄屏 / 手机 ───────── */
 @media (max-width: 900px){
   html,body{height:auto; min-height:100%; overflow-x:hidden; overflow-y:auto;}
-  :root{--hud-h:52px;}
+  :root{--hud-base:52px; --hud-h:var(--hud-base);}
   #app{height:auto; min-height:100vh; overflow:visible;}
   #app{height:auto; min-height:100dvh; overflow:visible;}
   #hud{padding:0 10px; background:rgba(3,6,7,.86); -webkit-backdrop-filter:blur(8px);;backdrop-filter:blur(8px); border-bottom:1px solid rgba(240,220,180,.1);}
@@ -563,8 +563,8 @@ button, .hs, .hschip, .btn, .hud-btn, .rcard, .bottle, .method, .win-opt, .quiz-
 
 /* ───────── 手机 / 窄屏：安全区、HUD 触控、可读字号、触控目标 ≥44 ───────── */
 @media (max-width: 900px){
-  :root{--hud-h:calc(52px + env(safe-area-inset-top, 0px));}
-  #hud{padding-top:env(safe-area-inset-top, 0px); height:var(--hud-h);}
+  :root{--hud-base:calc(52px + env(safe-area-inset-top, 0px)); --hud-h:var(--hud-base);}
+  #hud{padding-top:env(safe-area-inset-top, 0px); height:var(--hud-base);}
   #book{padding-top:env(safe-area-inset-top, 0px);}
   #inspect{padding:calc(10px + env(safe-area-inset-top, 0px)) 10px calc(10px + env(safe-area-inset-bottom, 0px));}
   #modal{padding:calc(18px + env(safe-area-inset-top, 0px)) 16px calc(18px + env(safe-area-inset-bottom, 0px));}
@@ -712,7 +712,7 @@ button, .hs, .hschip, .btn, .hud-btn, .rcard, .bottle, .method, .win-opt, .quiz-
 
 /* 横屏短屏：Boss/面板尽量可用（仅提示竖屏，不拦操作） */
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 950px){
-  :root{--hud-h:calc(42px + env(safe-area-inset-top, 0px));}
+  :root{--hud-base:calc(42px + env(safe-area-inset-top, 0px)); --hud-h:var(--hud-base);}
   #hud{padding-left:8px; padding-right:8px;}
   .scene-title{min-height:360px;}
   .title-content{top:calc(var(--hud-h) + 8px);}

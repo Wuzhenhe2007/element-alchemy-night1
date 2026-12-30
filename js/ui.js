@@ -279,6 +279,8 @@
   };
   U.advance = function () {
     if (!dlgState) return;
+    /* 点击 / 空格 / 回车：整句已写全，直接把速显动画收掉并推进到下一句 */
+    const t = $('#dlg .dlg-text'); if (t) t.classList.remove('typing');
     dlgState.next();
   };
 
@@ -338,7 +340,10 @@
       subEl.textContent = l.sub || '';
       subEl.style.display = l.sub ? '' : 'none';
       textEl.textContent = l.text;
+      textEl.classList.remove('typing'); void textEl.offsetWidth;
       textEl.style.animation = 'none'; void textEl.offsetWidth; textEl.style.animation = '';
+      /* 速显：textContent 仍是整句（旁白音频 / 测试断言拿全文），只用 clip-path 做短促擦显，点击即收 */
+      textEl.classList.add('typing');
       idxEl.textContent = (i + 1) + ' / ' + lines.length;
       /* 恐怖旁白：当前句是“旁白”才播（切句先停旧句）；读到角色台词时静默停掉旁白 */
       if (H.narr) {
@@ -437,7 +442,7 @@
           html += '<div class="rule-note"><span class="rn">' + r.n + '</span><h4>' + r.title + '</h4><p>' + r.text + '</p></div>';
         });
       }
-    } else {
+    } else if (U.bookTab === 'clue') {
       $('#bookFootL').textContent = '线索会自己拼起来。';
       html += '<div class="book-section-title">巷子里捡到的线索 · ' + S.clues.length + ' / ' + D.clueOrder.length + '</div>';
       D.clueOrder.forEach(function (id) {
@@ -447,11 +452,22 @@
           html += '<div class="clue-item unknown"><span class="ci">' + icon('hint') + '</span><span>还没发现</span></div>';
         }
       });
+    } else if (H.quest && H.quest.bookTab) {
+      const r = H.quest.bookTab(U.bookTab, S) || { html: '', foot: '' };
+      html = r.html || '';
+      if ($('#bookFootL')) $('#bookFootL').textContent = r.foot || '';
     }
     body.innerHTML = html;
     const tn = $('#tabNoteN'), tr = $('#tabRuleN'), tc = $('#tabClueN');
     if (tn) tn.textContent = S.notes.length;
     if (tr) tr.textContent = 4 + (S.ruleRev ? 1 : 0) + ((D.c2 && D.c2.rules && S.clues.indexOf('c2_rule') >= 0) ? D.c2.rules.length : 0) + ((D.f3 && D.f3.rules && S.clues.indexOf('c3_rule') >= 0) ? D.f3.rules.length : 0);
     if (tc) tc.textContent = S.clues.length;
+    if (H.quest && H.quest.tabCounts) {
+      const c = H.quest.tabCounts(S);
+      const tq = $('#tabQuestN'), tp = $('#tabPersonN'), trc = $('#tabReactN');
+      if (tq) tq.textContent = c.quest;
+      if (tp) tp.textContent = c.person;
+      if (trc) trc.textContent = c.react;
+    }
   };
 })();

@@ -234,7 +234,8 @@
     }, {
       onLine: function (l, i) {
         if (l.fx === 'calm') { audio.setMood('c2dawn', { tension: 1 }); audio.sfx('steam'); }
-        if (i === 4) H.core.addClue('c2_truth');
+        /* 压缩后的 c2.after 共 5 句：i=2「那页上写的，是你」= c2_truth；i=3 旁白带 pageGlow = c2_page */
+        if (i === 2) H.core.addClue('c2_truth');
         if (l.fx === 'pageGlow') { audio.sfx('whisper'); H.core.addClue('c2_page'); }
       }
     });

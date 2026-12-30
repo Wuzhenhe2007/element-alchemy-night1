@@ -243,10 +243,11 @@
       onLine: function (l, i) {
         const sc = $('.scene-f3after');
         if (l.fx === 'calm') audio.setMood('f3after', { tension: 1 });
-        if (i === 10) H.core.addClue('c3_truth');
-        if (i === 18) H.core.addClue('c3_page');
+        /* 压缩后的 f3.after 共 9 句：i=2 顾伯报出「顾燧」= c3_truth；i=6 绿矾显红（pageGlow）= c3_page；i=8 末句转 f3choice 气氛 */
+        if (i === 2) H.core.addClue('c3_truth');
+        if (i === 6 || l.fx === 'pageGlow') H.core.addClue('c3_page');
         if (l.fx === 'pageGlow') { audio.sfx('whisper'); if (sc) U.flash('amber'); }
-        if (i === 26) audio.setMood('f3choice', { tension: 1 });
+        if (i === 8) audio.setMood('f3choice', { tension: 1 });
       }
     });
   };

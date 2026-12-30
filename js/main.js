@@ -29,6 +29,7 @@
       deathPending: null,    /* 死亡后等待重来：{ch, kind, cause, lesson, at} */
       chBase: null,          /* 进入本章时的基线快照（重来本章 / 死亡重置用） */
       replay: null,          /* 从章节列表重玩时的回退快照：{ch, back, at} */
+      q: { v: (D.questVersion || 'c19'), labs: {}, reacts: {} },   /* 主线任务引擎：已触发的揭示 / 配对反应记录（进度由 S.step/S.sub 实时推导） */
       done: false
     };
   }
@@ -115,6 +116,21 @@
     } else s.chBase = null;
     s.deathPending = (o.deathPending && typeof o.deathPending === 'object' && typeof o.deathPending.ch === 'number') ? { ch: o.deathPending.ch, at: Number(o.deathPending.at) || 0, kind: o.deathPending.kind || '', cause: String(o.deathPending.cause || ''), lesson: String(o.deathPending.lesson || '') } : null;
     s.replay = (o.replay && typeof o.replay === 'object' && o.replay.back && typeof o.replay.back === 'object') ? { ch: Number(o.replay.ch) || 0, at: Number(o.replay.at) || 0, back: o.replay.back } : null;
+    /* 主线任务记录（c19）：保留已触发的揭示 / 配对反应；旧档没有就新建 */
+    const oq = (o.q && typeof o.q === 'object') ? o.q : {};
+    s.q = {
+      v: D.questVersion || 'c19',
+      labs: (oq.labs && typeof oq.labs === 'object') ? Object.assign({}, oq.labs) : {},
+      reacts: (oq.reacts && typeof oq.reacts === 'object') ? Object.assign({}, oq.reacts) : {}
+    };
+    if (oq.ch !== undefined) s.q.ch = Number(oq.ch) || 0;
+    if (typeof oq.id === 'string') s.q.id = oq.id;
+    if (typeof oq.step === 'string') s.q.step = oq.step;
+    if (typeof oq.goal === 'string') s.q.goal = oq.goal;
+    if (typeof oq.next === 'string') s.q.next = oq.next;
+    if (oq.prog && typeof oq.prog === 'object') s.q.prog = { d: Number(oq.prog.d) || 0, t: Number(oq.prog.t) || 0 };
+    if (oq.done !== undefined) s.q.done = !!oq.done;
+    if (oq.completed !== undefined) s.q.completed = Number(oq.completed) || 0;
     /* done 只属于「十二夜全部通关」（flags.finalDone）；其余旧档的 done=true 一律降级迁移 */
     if (s.flags.finalDone) {
       [3, 4, 5, 6, 7, 8, 9, 10].forEach(function (k) { s.flags.chDone[k] = true; });
@@ -139,6 +155,8 @@
   }
   function save() {
     if (!S) return;
+    /* 主线任务引擎：按当前状态刷新 S.q 与顶部任务条（内部不再回调 save，避免递归） */
+    if (H.quest && H.quest.apply) { try { H.quest.apply(S); } catch (e) { /* 任务条异常不影响存档 */ } }
     /* 已通关 → 永久可重玩名单（独立键 element-alchemy-permanent-clears，只增不减） */
     if (H.chaps && H.chaps.sync) { try { H.chaps.sync(S); } catch (e) {} }
     if (H.music && H.music.applySettings) { try { H.music.applySettings(S.settings); } catch (e) {} }
@@ -477,6 +495,7 @@
       S.gate = (b.gate || []).slice(); S.ruleMatched = (b.ruleMatched || []).slice(); S.ruleRev = !!b.ruleRev;
       S.stats.wrong = Number(b.wrong) || 0; S.stats.hints = Number(b.hints) || 0;
     }
+    if (H.quest && H.quest.resetChapter) { try { H.quest.resetChapter(S, ch); } catch (e) {} }
   }
 
   /* ── 错答即死：先归零本章并写入一致状态（刷新只会回到本章开头），再拉起死亡结算层 ── */
@@ -575,6 +594,7 @@
     }
     /* 从该章开头干净开始时，记下此刻的收集作为"本章基线"（重来本章回到这里） */
     S.chBase = snapshotBase(n);
+    if (H.quest && H.quest.resetChapter) { try { H.quest.resetChapter(S, n); } catch (e) {} }
     save();
     enterStep(S.step);
   }
@@ -999,6 +1019,8 @@
         audio.sfx('chime');
         msg.className = 'rules-msg good';
         msg.textContent = '对上了：第' + r.n + '条「' + r.title + '」——' + D.rulePairs.filter(function (e) { return e.id === eid; })[0].eTitle + '。';
+        /* 玩法内短揭示：小燧对这条夜规的 1 句反应，记进手记「反应」页 */
+        if (H.quest && H.quest.ruleReact) { try { H.quest.ruleReact(rid, msg); } catch (e) {} }
         refreshCount();
       } else {
         /* 错答即死：夜规配错，檐下的灯立刻灭 */
@@ -2173,6 +2195,7 @@
     }
     if (H.narr && S) H.narr.setEnabled(S.settings.narr !== false);
     if (H.music && S) { H.music.applySettings(S.settings); H.music.setMaster(S.settings.muted, S.settings.vol); }
+    if (H.quest && H.quest.first) { try { H.quest.first(S); } catch (e) {} }
     U.syncHud();
   }
 
