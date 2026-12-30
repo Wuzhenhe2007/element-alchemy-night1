@@ -65,6 +65,7 @@
 
 /* ───────── 手记：任务 / 人物 / 反应 ───────── */
 #bookFootL{flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+@media (min-width:901px){#bookFootL{display:none;}} /* 桌面手记侧栏较窄，脚注让位给按钮与配乐 */
 .book-tabs{flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none;}
 .book-tabs::-webkit-scrollbar{display:none;}
 .book-tab{white-space:nowrap;}
